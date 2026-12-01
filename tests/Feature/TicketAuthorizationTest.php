@@ -161,6 +161,43 @@ class TicketAuthorizationTest extends TestCase
         $this->assertSame('closed', $ticket->fresh()->status);
     }
 
+    public function test_csat_rating_must_be_between_one_and_five(): void
+    {
+        foreach ([0, 6, 99, 'abc'] as $invalidRating) {
+            $ticket = $this->createTicket(['status' => 'resolved', 'resolved_at' => now()]);
+
+            $this->actingAs($this->owner)
+                ->put(route('tickets.updateStatus', $ticket->id), ['action' => 'accept_resolution', 'rating' => $invalidRating])
+                ->assertSessionHasErrors('rating');
+
+            $this->assertSame('resolved', $ticket->fresh()->status);
+            $this->assertNull($ticket->fresh()->rating);
+        }
+    }
+
+    public function test_requester_must_give_csat_rating_when_accepting(): void
+    {
+        $ticket = $this->createTicket(['status' => 'resolved', 'resolved_at' => now()]);
+
+        $this->actingAs($this->owner)
+            ->put(route('tickets.updateStatus', $ticket->id), ['action' => 'accept_resolution'])
+            ->assertSessionHasErrors('rating');
+
+        $this->assertSame('resolved', $ticket->fresh()->status);
+    }
+
+    public function test_helpdesk_can_accept_on_behalf_without_rating_after_five_minutes(): void
+    {
+        $ticket = $this->createTicket(['status' => 'resolved', 'resolved_at' => now()->subMinutes(6)]);
+        $helpdesk = User::factory()->create(['role' => 'helpdesk']);
+
+        $this->actingAs($helpdesk)
+            ->put(route('tickets.updateStatus', $ticket->id), ['action' => 'accept_resolution']);
+
+        $this->assertSame('closed', $ticket->fresh()->status);
+        $this->assertNull($ticket->fresh()->rating);
+    }
+
     public function test_helpdesk_cannot_resolve_ticket_that_is_not_in_progress(): void
     {
         $ticket = $this->createTicket(['status' => 'pending']);

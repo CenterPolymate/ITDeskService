@@ -73,6 +73,7 @@ class HttpsProxyTest extends TestCase
 
     public function test_generated_urls_keep_http_when_app_url_is_http(): void
     {
+        URL::forceScheme(null);
         config(['app.url' => 'http://192.168.99.206:8000']);
         $this->app->getProvider(AppServiceProvider::class)->boot();
 

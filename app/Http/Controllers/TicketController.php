@@ -8,6 +8,7 @@ use App\Models\HelpdeskCase;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\SlaService;
+use App\Services\TicketNumberService;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,32 +62,12 @@ class TicketController extends Controller
 
         $user = Auth::user();
 
-        // Generate Ticket Number: IT-YYYYMM-XXXX
-        $prefix = 'IT-'.now()->format('Ym').'-';
-
-        // Find the last ticket created in this month
-        $lastTicket = HelpdeskCase::where('ticket_no', 'like', $prefix.'%')
-            ->orderBy('ticket_no', 'desc')
-            ->first();
-
-        if ($lastTicket) {
-            // Extract the last 4 digits and increment
-            $lastNumber = (int) substr($lastTicket->ticket_no, -4);
-            $newNumber = $lastNumber + 1;
-        } else {
-            // Start from 1 if no tickets exist this month
-            $newNumber = 1;
-        }
-
-        $ticketNo = $prefix.str_pad($newNumber, 4, '0', STR_PAD_LEFT);
-
         $companyModel = Company::where('name', $user->company)->first();
         $slaType = $companyModel ? $companyModel->sla_type : '8x5';
         $slaService = app(SlaService::class);
 
-        // Create Case
-        $ticket = HelpdeskCase::create([
-            'ticket_no' => $ticketNo,
+        // Create Case พร้อมเลขที่ใบงาน IT-YYYYMM-XXXX (กันเลขชนเมื่อเปิดเคสพร้อมกัน)
+        $ticket = app(TicketNumberService::class)->createTicket([
             'title' => $request->title,
             'description' => $request->description,
             'category' => $request->category ?? 'Other',
@@ -122,7 +103,7 @@ class TicketController extends Controller
         // Send Notification
         // $user->notify(new \App\Notifications\TicketCreated($ticket)); // TBD: Wait for user approval for Email/Line
 
-        return redirect()->route('dashboard')->with('success', "เปิดใบงานใหม่สำเร็จ! หมายเลข Ticket: {$ticketNo}");
+        return redirect()->route('dashboard')->with('success', "เปิดใบงานใหม่สำเร็จ! หมายเลข Ticket: {$ticket->ticket_no}");
     }
 
     /**
@@ -300,6 +281,12 @@ class TicketController extends Controller
             'root_cause_detail' => 'nullable|string',
             'requires_preventive_measure' => 'required_if:action,close|nullable|boolean',
             'cancellation_reason' => 'required_if:action,cancel|nullable|string',
+            'rating' => 'nullable|integer|between:1,5',
+            'feedback' => 'nullable|string|max:1000',
+        ], [
+            'rating.integer' => 'คะแนนความพึงพอใจต้องเป็นตัวเลข 1 ถึง 5 ดาว',
+            'rating.between' => 'คะแนนความพึงพอใจต้องอยู่ระหว่าง 1 ถึง 5 ดาว',
+            'feedback.max' => 'ข้อเสนอแนะต้องไม่เกิน 1,000 ตัวอักษร',
         ]);
 
         $stateError = $this->authorizeStatusAction((string) $request->action, Auth::user(), $ticket, $isTask2Active);
@@ -479,9 +466,13 @@ class TicketController extends Controller
                 'approved_by' => Auth::id(),
             ];
 
-            // Only requester can submit rating
-            if ($isRequester && $request->has('rating')) {
-                $updateData['rating'] = $request->rating;
+            // ผู้แจ้งต้องให้คะแนน CSAT ทุกครั้งที่กดยืนยันรับงานเอง (Helpdesk ที่กดแทนไม่ต้องให้คะแนน)
+            if ($isRequester) {
+                if (! $request->filled('rating')) {
+                    return back()->withErrors(['rating' => 'กรุณาให้คะแนนความพึงพอใจ (1-5 ดาว) ก่อนยืนยันรับงาน']);
+                }
+
+                $updateData['rating'] = (int) $request->rating;
                 $updateData['feedback'] = $request->feedback;
             }
 
@@ -603,25 +594,14 @@ class TicketController extends Controller
             }
 
             // In Approach A: Generate PCAR number and opened timestamp upon starting Task 2
-            $pcarNo = $ticket->pcar_no;
-            $openedAt = $ticket->pcar_opened_at ?: now();
-            $openedBy = $ticket->pcar_opened_by ?: Auth::id();
-
-            if (! $pcarNo) {
-                $prefix = 'PCAR-'.date('Ym').'-';
-                $lastPcar = HelpdeskCase::where('pcar_no', 'like', $prefix.'%')->orderBy('pcar_no', 'desc')->first();
-                $lastNumber = $lastPcar ? (int) substr($lastPcar->pcar_no, -4) : 0;
-                $pcarNo = $prefix.str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
-            }
-
-            $ticket->update([
+            // (คงเลข PCAR เดิมหากเคยออกแล้ว เพื่อรองรับการ Re-activate และกันเลขชนเมื่อกดพร้อมกัน)
+            app(TicketNumberService::class)->assignPcarNumber($ticket, [
                 'preventive_measure' => 'in_progress',
-                'pcar_no' => $pcarNo,
-                'pcar_opened_at' => $openedAt,
-                'pcar_opened_by' => $openedBy,
+                'pcar_opened_at' => $ticket->pcar_opened_at ?: now(),
+                'pcar_opened_by' => $ticket->pcar_opened_by ?: Auth::id(),
             ]);
 
-            return redirect()->route('tickets.show', $id)->with('success', 'เริ่มดำเนินการมาตรการป้องกัน (Task 2) และสร้างรหัส PCAR '.$pcarNo.' เรียบร้อยแล้ว');
+            return redirect()->route('tickets.show', $id)->with('success', 'เริ่มดำเนินการมาตรการป้องกัน (Task 2) และสร้างรหัส PCAR '.$ticket->pcar_no.' เรียบร้อยแล้ว');
         } elseif ($request->action === 'preventive_action') {
             $ticket->update([
                 'why_1' => $request->why_1,

@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\HelpdeskCase;
 use App\Models\User;
 use App\Services\SlaService;
+use App\Services\TicketNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use LINE\LINEBot;
@@ -61,7 +62,7 @@ class LineWebhookController extends Controller
             $ticketNo = trim(str_replace('เช็คสถานะ', '', $command));
 
             if (empty($ticketNo)) {
-                $this->bot->replyMessage($replyToken, new TextMessageBuilder("กรุณาระบุหมายเลข Ticket ด้วยครับ\nเช่น เช็คสถานะ HD-202610-0001"));
+                $this->bot->replyMessage($replyToken, new TextMessageBuilder("กรุณาระบุหมายเลข Ticket ด้วยครับ\nเช่น เช็คสถานะ IT-202612-0001"));
 
                 return;
             }
@@ -134,19 +135,14 @@ class LineWebhookController extends Controller
                 return;
             }
 
-            // Create Ticket
-            $ticketNo = 'IT-'.now()->format('Ymd').'-'.str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
-            while (HelpdeskCase::where('ticket_no', $ticketNo)->exists()) {
-                $ticketNo = 'IT-'.now()->format('Ymd').'-'.str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
-            }
-
+            // Create Ticket: ใช้เลขที่ใบงานรูปแบบเดียวกับหน้าเว็บ (IT-YYYYMM-XXXX) และบันทึกบริษัทเพื่อคำนวณ SLA/รายงานได้ถูกต้อง
             $companyModel = Company::where('name', $user->company)->first();
             $slaType = $companyModel ? $companyModel->sla_type : '8x5';
             $slaService = app(SlaService::class);
 
-            $ticket = HelpdeskCase::create([
+            $ticket = app(TicketNumberService::class)->createTicket([
                 'user_id' => $user->id,
-                'ticket_no' => $ticketNo,
+                'company' => $user->company,
                 'title' => 'แจ้งปัญหาจาก LINE: '.mb_substr($data['description'], 0, 50),
                 'description' => "รายละเอียดจาก LINE OA:\n".$text,
                 'category' => 'Other',
