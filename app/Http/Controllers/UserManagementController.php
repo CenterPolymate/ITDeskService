@@ -14,11 +14,38 @@ use Inertia\Response;
 
 class UserManagementController extends Controller
 {
-    private function authorizeAdminOrManager()
+    /**
+     * บทบาทที่ Manager (Tier 3) เลื่อนขั้น/ลดบทบาทให้ได้ (ห้ามมอบ manager หรือ administrator)
+     */
+    private const MANAGER_ASSIGNABLE_ROLES = ['user', 'helpdesk', 'technician', 'team_hardware', 'team_network', 'team_software'];
+
+    private function authorizeAdminOrManager(): void
     {
         $user = request()->user();
         if (! $user || ! in_array($user->role, ['administrator', 'manager', 'manager_software', 'manager_network_hardware'], true)) {
             abort(403, 'Unauthorized action.');
+        }
+    }
+
+    private function authorizeAdministratorOnly(): void
+    {
+        if (! request()->user()?->isAdministrator()) {
+            abort(403, 'Unauthorized action. Only administrators can perform this action.');
+        }
+    }
+
+    /**
+     * Manager จัดการได้เฉพาะบัญชี Helpdesk/ช่าง (ห้ามแตะบัญชี Administrator หรือ Manager ด้วยกัน)
+     */
+    private function authorizeManageableTarget(User $target): void
+    {
+        $actor = request()->user();
+        if ($actor->isAdministrator()) {
+            return;
+        }
+
+        if ($target->isAdministrator() || $target->isManager()) {
+            abort(403, 'Manager ไม่มีสิทธิ์จัดการบัญชีผู้ดูแลระบบหรือหัวหน้างาน');
         }
     }
 
@@ -80,7 +107,7 @@ class UserManagementController extends Controller
 
     public function create(): Response
     {
-        $this->authorizeAdminOrManager();
+        $this->authorizeAdministratorOnly();
         $companies = Company::with('departments')->where('is_active', true)->orderBy('name')->get();
 
         return Inertia::render('Users/Create', [
@@ -90,7 +117,7 @@ class UserManagementController extends Controller
 
     public function store(Request $request)
     {
-        $this->authorizeAdminOrManager();
+        $this->authorizeAdministratorOnly();
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -123,6 +150,7 @@ class UserManagementController extends Controller
     public function edit(User $user): Response
     {
         $this->authorizeAdminOrManager();
+        $this->authorizeManageableTarget($user);
         $companies = Company::with('departments')->where('is_active', true)->orderBy('name')->get();
 
         return Inertia::render('Users/Edit', [
@@ -134,6 +162,20 @@ class UserManagementController extends Controller
     public function update(Request $request, User $user)
     {
         $this->authorizeAdminOrManager();
+        $this->authorizeManageableTarget($user);
+
+        // Manager (Tier 3): เลื่อนขั้น/ลดบทบาทได้อย่างเดียว ห้ามแก้อีเมล รหัสผ่าน หรือสถานะบัญชี
+        if (! $request->user()->isAdministrator()) {
+            $request->validate([
+                'role' => ['required', 'string', Rule::in(self::MANAGER_ASSIGNABLE_ROLES)],
+            ], [
+                'role.in' => 'Manager เลื่อนขั้นหรือลดบทบาทได้เฉพาะ ผู้ใช้ทั่วไป, Helpdesk หรือช่างเฉพาะทาง เท่านั้น',
+            ]);
+
+            $user->update(['role' => $request->role]);
+
+            return redirect()->route('users.index')->with('success', 'ปรับบทบาทผู้ใช้งานเรียบร้อยแล้ว');
+        }
 
         $rules = [
             'name' => ['required', 'string', 'max:255'],
@@ -179,7 +221,7 @@ class UserManagementController extends Controller
 
     public function destroy(User $user)
     {
-        $this->authorizeAdminOrManager();
+        $this->authorizeAdministratorOnly();
 
         if ($user->id === request()->user()->id) {
             return redirect()->route('users.index')->with('error', 'ไม่สามารถระงับบัญชีของตัวเองได้');
@@ -201,6 +243,7 @@ class UserManagementController extends Controller
     public function forceResetPassword(User $user)
     {
         $this->authorizeAdminOrManager();
+        $this->authorizeManageableTarget($user);
 
         $status = PasswordBroker::broker()->sendResetLink(
             ['email' => $user->email]

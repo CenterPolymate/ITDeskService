@@ -187,7 +187,8 @@ class NormalUserController extends Controller
 
     public function destroy(User $normal_user)
     {
-        $this->authorizeNormalUserManagers();
+        // การลบ/ระงับบัญชีผู้ใช้ทั่วไปสงวนไว้เฉพาะ Administrator (Helpdesk/Manager ส่งลิงก์รีเซ็ตรหัสผ่านได้อย่างเดียว)
+        $this->authorizeAdministratorOnly();
         if ($normal_user->role !== 'user') {
             abort(404);
         }

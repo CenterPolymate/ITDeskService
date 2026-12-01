@@ -381,7 +381,7 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                 >
                                                     รีเซ็ตรหัสผ่าน
                                                 </button>
-                                                {auth.user?.id !== user.id && (
+                                                {auth.user?.role === 'administrator' && auth.user?.id !== user.id && (
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDelete(user)}
@@ -508,7 +508,7 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                             >
                                                                 รีเซ็ตรหัสผ่าน
                                                             </button>
-                                                            {auth.user?.id !== user.id && (
+                                                            {auth.user?.role === 'administrator' && auth.user?.id !== user.id && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleDelete(user)}

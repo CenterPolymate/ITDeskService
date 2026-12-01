@@ -4,6 +4,10 @@ import SortableHeader from '@/Components/SortableHeader';
 
 export default function Index({ users, available_statuses = {}, filters = {} }) {
     const { flash, auth } = usePage().props;
+    const isAdmin = auth.user?.role === 'administrator';
+    // Manager จัดการได้เฉพาะบัญชี Helpdesk/ช่าง ห้ามแตะบัญชี Administrator หรือ Manager
+    const canManageRow = (row) =>
+        isAdmin || !['administrator', 'manager', 'manager_software', 'manager_network_hardware'].includes(row.role);
     const [search, setSearch] = useState(filters.search || '');
     const [statusFilter, setStatusFilter] = useState(filters.status_filter || '');
     const searchTimeoutRef = useRef(null);
@@ -158,12 +162,14 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                 </svg>
                                 Export CSV
                             </a>
-                            <Link
-                                href={route('users.create')}
-                                className="inline-flex justify-center items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 transition shadow-sm w-full sm:w-auto"
-                            >
-                                + เพิ่มผู้ใช้งานใหม่
-                            </Link>
+                            {isAdmin && (
+                                <Link
+                                    href={route('users.create')}
+                                    className="inline-flex justify-center items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 transition shadow-sm w-full sm:w-auto"
+                                >
+                                    + เพิ่มผู้ใช้งานใหม่
+                                </Link>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -339,20 +345,24 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                         Login As
                                                     </button>
                                                 )}
-                                                <Link
-                                                    href={route('users.edit', user.id)}
-                                                    className="flex-1 text-center text-xs text-indigo-700 font-medium hover:text-indigo-900 transition-colors px-2 py-2 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-100"
-                                                >
-                                                    แก้ไข
-                                                </Link>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleForceResetPassword(user)}
-                                                    className="flex-1 text-center text-xs text-amber-700 font-medium hover:text-amber-900 transition-colors px-2 py-2 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-100"
-                                                >
-                                                    รีเซ็ตรหัสผ่าน
-                                                </button>
-                                                {auth.user?.id !== user.id && (
+                                                {canManageRow(user) && (
+                                                    <Link
+                                                        href={route('users.edit', user.id)}
+                                                        className="flex-1 text-center text-xs text-indigo-700 font-medium hover:text-indigo-900 transition-colors px-2 py-2 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-100"
+                                                    >
+                                                        {isAdmin ? 'แก้ไข' : 'ปรับบทบาท'}
+                                                    </Link>
+                                                )}
+                                                {canManageRow(user) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleForceResetPassword(user)}
+                                                        className="flex-1 text-center text-xs text-amber-700 font-medium hover:text-amber-900 transition-colors px-2 py-2 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-100"
+                                                    >
+                                                        รีเซ็ตรหัสผ่าน
+                                                    </button>
+                                                )}
+                                                {isAdmin && auth.user?.id !== user.id && (
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDelete(user)}
@@ -462,21 +472,27 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                                     Login As
                                                                 </button>
                                                             )}
-                                                            <Link
-                                                                href={route('users.edit', user.id)}
-                                                                className="text-indigo-600 hover:text-indigo-900 transition-colors px-2 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-md"
-                                                            >
-                                                                แก้ไข
-                                                            </Link>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleForceResetPassword(user)}
-                                                                title="ส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมล"
-                                                                className="text-amber-700 hover:text-amber-900 transition-colors px-2 py-1 bg-amber-50 hover:bg-amber-100 rounded-md"
-                                                            >
-                                                                รีเซ็ตรหัสผ่าน
-                                                            </button>
-                                                            {auth.user?.id !== user.id ? (
+                                                            {canManageRow(user) ? (
+                                                                <>
+                                                                    <Link
+                                                                        href={route('users.edit', user.id)}
+                                                                        className="text-indigo-600 hover:text-indigo-900 transition-colors px-2 py-1 bg-indigo-50 hover:bg-indigo-100 rounded-md"
+                                                                    >
+                                                                        {isAdmin ? 'แก้ไข' : 'ปรับบทบาท'}
+                                                                    </Link>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleForceResetPassword(user)}
+                                                                        title="ส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมล"
+                                                                        className="text-amber-700 hover:text-amber-900 transition-colors px-2 py-1 bg-amber-50 hover:bg-amber-100 rounded-md"
+                                                                    >
+                                                                        รีเซ็ตรหัสผ่าน
+                                                                    </button>
+                                                                </>
+                                                            ) : (
+                                                                <span className="text-xs text-gray-400 px-2 py-1">ไม่มีสิทธิ์จัดการ</span>
+                                                            )}
+                                                            {isAdmin && auth.user?.id !== user.id ? (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleDelete(user)}

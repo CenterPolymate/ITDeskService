@@ -195,9 +195,10 @@ class NormalUserManagementTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_helpdesk_can_force_reset_password_and_delete_normal_user(): void
+    public function test_helpdesk_can_force_reset_password_but_cannot_delete_normal_user(): void
     {
         $helpdesk = User::factory()->create(['role' => 'helpdesk']);
+        $manager = User::factory()->create(['role' => 'manager']);
         $target = User::factory()->create(['role' => 'user']);
 
         // Helpdesk can send password reset link
@@ -205,9 +206,14 @@ class NormalUserManagementTest extends TestCase
             ->post(route('normal_users.force_reset_password', $target->id))
             ->assertSessionHasNoErrors();
 
-        // Helpdesk can delete user
+        // การลบ/ระงับบัญชีผู้ใช้ทั่วไปสงวนไว้เฉพาะ Administrator
         $this->actingAs($helpdesk)
             ->delete(route('normal_users.destroy', $target->id))
-            ->assertRedirect(route('normal_users.index'));
+            ->assertForbidden();
+        $this->actingAs($manager)
+            ->delete(route('normal_users.destroy', $target->id))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', ['id' => $target->id, 'is_active' => true]);
     }
 }

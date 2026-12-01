@@ -4,6 +4,9 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 export default function Edit({ user, companies = [] }) {
     const { flash, auth } = usePage().props;
     const isTargetAdmin = user.role === 'administrator';
+    // Manager (Tier 3) ปรับได้เฉพาะบทบาท (Promote/Demote) ข้อมูลอื่นสงวนให้ Administrator
+    const isAdmin = auth.user?.role === 'administrator';
+    const lockedClass = 'bg-gray-100 cursor-not-allowed';
 
     const { data, setData, put, processing, errors } = useForm({
         name: user.name || '',
@@ -51,7 +54,7 @@ export default function Edit({ user, companies = [] }) {
                 <div className="max-w-7xl mx-auto py-4 sm:py-6 px-4 sm:px-6 lg:px-8">
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <h2 className="font-semibold text-xl text-gray-800 leading-tight">
-                            แก้ไขผู้ใช้งานทีม IT
+                            {isAdmin ? 'แก้ไขผู้ใช้งานทีม IT' : 'ปรับบทบาทผู้ใช้งานทีม IT'}
                         </h2>
                         <button
                             type="button"
@@ -80,6 +83,11 @@ export default function Edit({ user, companies = [] }) {
                     <div className="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                         <div className="p-6 text-gray-900">
                             <form onSubmit={handleSubmit} className="space-y-4">
+                                {!isAdmin && (
+                                    <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-md">
+                                        หัวหน้างาน (Manager) ปรับได้เฉพาะบทบาท (เลื่อนขั้น/ลดบทบาท) เท่านั้น การแก้ไขข้อมูลอื่นสงวนไว้สำหรับผู้ดูแลระบบ
+                                    </div>
+                                )}
                                 {/* Name */}
                                 <div>
                                     <label htmlFor="name" className="block font-medium text-sm text-gray-700">
@@ -90,12 +98,12 @@ export default function Edit({ user, companies = [] }) {
                                         type="text"
                                         value={data.name}
                                         onChange={(e) => setData('name', e.target.value)}
-                                        readOnly={isTargetAdmin}
+                                        readOnly={isTargetAdmin || !isAdmin}
                                         className={`border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm block mt-1 w-full ${
-                                            isTargetAdmin ? 'bg-gray-100 cursor-not-allowed' : ''
+                                            isTargetAdmin || !isAdmin ? lockedClass : ''
                                         }`}
                                         required
-                                        autoFocus={!isTargetAdmin}
+                                        autoFocus={isAdmin && !isTargetAdmin}
                                     />
                                     {isTargetAdmin && (
                                         <p className="text-xs text-gray-500 mt-1">ไม่อนุญาตให้แก้ไขชื่อของบัญชีผู้ดูแลระบบสูงสุด</p>
@@ -113,12 +121,17 @@ export default function Edit({ user, companies = [] }) {
                                         type="email"
                                         value={data.email}
                                         onChange={(e) => setData('email', e.target.value)}
-                                        className="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm block mt-1 w-full"
+                                        readOnly={!isAdmin}
+                                        className={`border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm block mt-1 w-full ${
+                                            !isAdmin ? lockedClass : ''
+                                        }`}
                                         required
                                     />
                                     {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email}</p>}
                                 </div>
 
+                                {isAdmin && (
+                                <>
                                 {/* Password */}
                                 <div>
                                     <label htmlFor="password" className="block font-medium text-sm text-gray-700">
@@ -152,6 +165,8 @@ export default function Edit({ user, companies = [] }) {
                                         <p className="mt-1 text-sm text-red-600">{errors.password_confirmation}</p>
                                     )}
                                 </div>
+                                </>
+                                )}
 
                                 {/* Role */}
                                 <div>
@@ -168,7 +183,7 @@ export default function Edit({ user, companies = [] }) {
                                         <option value="user">End User / ผู้ใช้งานทั่วไป</option>
                                         <option value="helpdesk">Service Desk Agent (Tier 1)</option>
                                         <option value="technician">Technical Specialist (Tier 2)</option>
-                                        <option value="manager">IT Service Manager (Tier 3)</option>
+                                        {isAdmin && <option value="manager">IT Service Manager (Tier 3)</option>}
                                         {(auth.user?.role === 'administrator' || user.role === 'administrator') && (
                                             <option value="administrator">System Administrator</option>
                                         )}
@@ -185,7 +200,8 @@ export default function Edit({ user, companies = [] }) {
                                         id="company"
                                         value={data.company}
                                         onChange={handleCompanyChange}
-                                        className="block mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
+                                        disabled={!isAdmin}
+                                        className="block mt-1 w-full pl-3 pr-9 border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
                                         required
                                     >
                                         <option value="">เลือกบริษัท</option>
@@ -207,7 +223,7 @@ export default function Edit({ user, companies = [] }) {
                                         id="department"
                                         value={data.department}
                                         onChange={(e) => setData('department', e.target.value)}
-                                        disabled={!data.company || departments.length === 0}
+                                        disabled={!isAdmin || !data.company || departments.length === 0}
                                         className="block mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
                                     >
                                         <option value="">เลือกแผนก</option>
@@ -233,7 +249,10 @@ export default function Edit({ user, companies = [] }) {
                                         type="text"
                                         value={data.phone}
                                         onChange={(e) => setData('phone', e.target.value)}
-                                        className="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm block mt-1 w-full"
+                                        readOnly={!isAdmin}
+                                        className={`border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm block mt-1 w-full ${
+                                            !isAdmin ? lockedClass : ''
+                                        }`}
                                     />
                                     {errors.phone && <p className="mt-1 text-sm text-red-600">{errors.phone}</p>}
                                 </div>
@@ -245,6 +264,7 @@ export default function Edit({ user, companies = [] }) {
                                         type="checkbox"
                                         checked={data.is_active}
                                         onChange={(e) => setData('is_active', e.target.checked)}
+                                        disabled={!isAdmin}
                                         className="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
                                     />
                                     <label htmlFor="is_active" className="ml-2 block text-sm text-gray-900 font-medium">
