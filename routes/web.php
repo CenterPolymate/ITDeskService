@@ -19,6 +19,7 @@ use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\NormalUserController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SystemStatusController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TicketCommentController;
 use App\Http\Controllers\TicketController;
@@ -75,6 +76,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('settings', [SettingController::class, 'update'])->name('settings.update');
     Route::post('settings/test-email', [SettingController::class, 'testEmail'])->name('settings.test_email');
     Route::post('settings/run-sla-check', [SettingController::class, 'runSlaCheck'])->name('settings.run_sla_check');
+
+    Route::get('system-status', [SystemStatusController::class, 'index'])->name('system_status.index');
 
     Route::get('audit_logs', [AuditLogController::class, 'index'])->name('audit_logs.index');
 
