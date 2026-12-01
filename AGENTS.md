@@ -18,7 +18,6 @@
 
 3. **Code Formatting & Error Checking (Pint & Syntax):**
    - **ต้อง** รัน `vendor/bin/pint` ทุกครั้งที่มีการแก้ไขไฟล์ PHP เพื่อจัดรูปแบบโค้ด
-   - **ต้อง** ตรวจสอบความถูกต้องของ Syntax เสมอ (เช่น การเช็ควงเล็บ, แท็ก HTML/Blade) เพื่อให้แน่ใจว่าจะไม่มี Error หรือคำเตือนปรากฏในแท็บ "Problems" ของ VS Code ของผู้ใช้เมื่อทำงานเสร็จสิ้น
 
 4. **Testing (PHPUnit):**
    - สร้างเทสต์ด้วย `php artisan make:test --phpunit {name}` โดยเน้น Feature tests เป็นหลัก

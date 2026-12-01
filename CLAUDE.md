@@ -45,5 +45,4 @@ Always pass `--no-interaction` to Artisan. Don't use Tinker as a substitute for 
 ## Conventions worth remembering
 - PHP: constructor property promotion, explicit param/return types, braces on every control structure.
 - Tailwind: for single-side accent borders use directional colors (`border-t-4 border-t-emerald-500 border-x border-b border-slate-200`) to avoid VS Code `cssConflict` warnings; tables left-aligned with action column `text-right`; selects need `pr-8`/`pr-9`.
-- The user expects zero errors/warnings in VS Code "Problems" after a change.
 - Deploy target is CloudPanel via `git pull` on the server (see `docs/deployment_guide.md`).
