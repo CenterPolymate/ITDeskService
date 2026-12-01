@@ -16,6 +16,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // CloudPanel: Nginx (443/HTTPS) → Varnish → Nginx → PHP-FPM ทำงานบนเครื่องเดียวกัน
+        // เชื่อเฉพาะ Proxy ภายในเครื่อง (loopback) เพื่อให้ Laravel รู้ว่าผู้ใช้เข้ามาทาง https และเห็น IP จริงของผู้ใช้
+        // ไม่เชื่อ X-Forwarded-Host เพื่อป้องกันการปลอมโดเมนในลิงก์รีเซ็ตรหัสผ่าน (Host Header Injection)
+        $middleware->trustProxies(
+            at: ['127.0.0.1', '::1'],
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         $middleware->web(append: [
             EnsureUserIsActive::class,
             HandleInertiaRequests::class,

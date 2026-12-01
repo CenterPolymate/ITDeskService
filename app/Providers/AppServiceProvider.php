@@ -6,6 +6,7 @@ use App\Models\Setting;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,10 +20,23 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * เมื่อ APP_URL เป็น https ให้สร้างลิงก์ทั้งระบบ (route, asset, Inertia) เป็น https เสมอ
+     * กันปัญหา Mixed Content กรณี Proxy ไม่ได้ส่ง X-Forwarded-Proto มาให้
+     */
+    private function forceHttpsWhenConfigured(): void
+    {
+        if (str_starts_with(strtolower((string) config('app.url')), 'https://')) {
+            URL::forceScheme('https');
+        }
+    }
+
+    /**
      * Bootstrap any application services.
      */
     public function boot(): void
     {
+        $this->forceHttpsWhenConfigured();
+
         Event::listen(
             Login::class,
             function ($event) {
