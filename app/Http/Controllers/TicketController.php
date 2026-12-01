@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Company;
 use App\Models\HelpdeskCase;
 use App\Models\Team;
+use App\Models\User;
 use App\Services\SlaService;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\RedirectResponse;
@@ -195,10 +196,15 @@ class TicketController extends Controller
      */
     public function assign(Request $request, string $id): RedirectResponse
     {
+        $user = Auth::user();
+        if (! $user->isHelpdesk() && ! $user->isManager() && ! $user->isAdministrator()) {
+            abort(403, 'เฉพาะ Helpdesk, Manager หรือ Administrator เท่านั้นที่คัดกรองและมอบหมายงานได้');
+        }
+
         $ticket = HelpdeskCase::findOrFail($id);
 
-        if ($ticket->status === 'closed') {
-            return redirect()->back()->withErrors('ไม่สามารถดำเนินการได้ เนื่องจากใบงานถูกปิดแล้ว');
+        if (in_array($ticket->status, ['closed', 'cancelled'], true)) {
+            return redirect()->back()->withErrors('ไม่สามารถดำเนินการได้ เนื่องจากใบงานถูกปิดหรือยกเลิกแล้ว');
         }
 
         if (! in_array($ticket->status, ['pending', 'assigned']) && ! is_null($ticket->escalated_to_team)) {
@@ -296,6 +302,11 @@ class TicketController extends Controller
             'cancellation_reason' => 'required_if:action,cancel|nullable|string',
         ]);
 
+        $stateError = $this->authorizeStatusAction((string) $request->action, Auth::user(), $ticket, $isTask2Active);
+        if ($stateError !== null) {
+            return redirect()->route('tickets.show', $id)->with('error', $stateError);
+        }
+
         if ($request->action === 'start_analyzing') {
             return DB::transaction(function () use ($id) {
                 $ticket = HelpdeskCase::where('id', $id)->lockForUpdate()->firstOrFail();
@@ -303,22 +314,7 @@ class TicketController extends Controller
 
                 // 1. Permission check: Check team / role
                 if ($ticket->escalated_to_team) {
-                    $netTeamName = Team::where('code', 'NET')->value('name') ?? 'Network production';
-                    $hwTeamName = Team::where('code', 'HW')->value('name') ?? 'Hardware';
-                    $swTeamName = Team::where('code', 'SW')->value('name') ?? 'Software';
-
-                    $teamMap = [
-                        'team_hardware' => $hwTeamName,
-                        'team_network' => $netTeamName,
-                        'team_software' => $swTeamName,
-                    ];
-                    $userTeam = $teamMap[$user->role] ?? null;
-                    $userBelongsToTeam = ($userTeam === $ticket->escalated_to_team)
-                        || ($ticket->escalated_to_team === 'Network' && in_array($userTeam, ['Network', 'Network production']))
-                        || ($ticket->escalated_to_team === 'Network production' && in_array($userTeam, ['Network', 'Network production']))
-                        || ($user->teams()->where('name', $ticket->escalated_to_team)->exists());
-
-                    if (! $userBelongsToTeam && ! in_array($user->role, ['administrator', 'manager', 'manager_software', 'manager_network_hardware'])) {
+                    if (! $this->belongsToAssignedTeam($user, $ticket) && ! in_array($user->role, ['administrator', 'manager', 'manager_software', 'manager_network_hardware'])) {
                         return redirect()->route('tickets.show', $id)
                             ->with('error', 'ไม่อนุญาต: ใบงานนี้ถูกมอบหมายให้ทีม '.$ticket->escalated_to_team.' เท่านั้น');
                     }
@@ -600,22 +596,7 @@ class TicketController extends Controller
             }
 
             if ($ticket->escalated_to_team) {
-                $netTeamName = Team::where('code', 'NET')->value('name') ?? 'Network production';
-                $hwTeamName = Team::where('code', 'HW')->value('name') ?? 'Hardware';
-                $swTeamName = Team::where('code', 'SW')->value('name') ?? 'Software';
-
-                $teamMap = [
-                    'team_hardware' => $hwTeamName,
-                    'team_network' => $netTeamName,
-                    'team_software' => $swTeamName,
-                ];
-                $userTeam = $teamMap[$user->role] ?? null;
-                $userBelongsToTeam = ($userTeam === $ticket->escalated_to_team)
-                    || ($ticket->escalated_to_team === 'Network' && in_array($userTeam, ['Network', 'Network production']))
-                    || ($ticket->escalated_to_team === 'Network production' && in_array($userTeam, ['Network', 'Network production']))
-                    || ($user->teams()->where('name', $ticket->escalated_to_team)->exists());
-
-                if (! $userBelongsToTeam && ! in_array($user->role, ['administrator', 'manager', 'manager_software', 'manager_network_hardware'])) {
+                if (! $this->belongsToAssignedTeam($user, $ticket) && ! in_array($user->role, ['administrator', 'manager', 'manager_software', 'manager_network_hardware'])) {
                     return redirect()->route('tickets.show', $id)
                         ->with('error', 'ไม่อนุญาต: ใบงาน Task 2 นี้ถูกมอบหมายให้ทีม '.$ticket->escalated_to_team.' เท่านั้น');
                 }
@@ -670,5 +651,124 @@ class TicketController extends Controller
         }
 
         return back();
+    }
+
+    /**
+     * ตรวจสิทธิ์ (Role/ทีม) และสถานะใบงานก่อนดำเนินการแต่ละ action ของ updateStatus
+     * - ไม่มีสิทธิ์: abort 403
+     * - สถานะไม่ถูกต้อง: คืนข้อความแจ้งเตือน (null = ผ่าน)
+     */
+    private function authorizeStatusAction(string $action, User $user, HelpdeskCase $ticket, bool $isTask2Active): ?string
+    {
+        $isRequester = $user->email === $ticket->requester_email;
+        $canWork = $this->canWorkOnTicket($user, $ticket);
+        $canEditNotes = $canWork || $user->isHelpdesk();
+        $notesEditable = in_array($ticket->status, ['in_progress', 'resolved'], true)
+            || ($ticket->status === 'closed' && $isTask2Active);
+
+        switch ($action) {
+            case 'update_analysis':
+                if (! $canWork) {
+                    abort(403, 'คุณไม่มีสิทธิ์บันทึกการสืบสภาพของใบงานนี้');
+                }
+
+                return null;
+
+            case 'save_notes':
+            case 'update_notes':
+                if (! $canEditNotes) {
+                    abort(403, 'คุณไม่มีสิทธิ์แก้ไขบันทึกการแก้ไขปัญหาของใบงานนี้');
+                }
+
+                return $notesEditable ? null : 'ไม่สามารถแก้ไขบันทึกได้ในสถานะปัจจุบันของใบงาน';
+
+            case 'resolve':
+                if (! $canWork) {
+                    abort(403, 'คุณไม่มีสิทธิ์ส่งมอบงานของใบงานนี้');
+                }
+
+                return $ticket->status === 'in_progress'
+                    ? null
+                    : 'ส่งมอบงานได้เฉพาะใบงานที่อยู่ในสถานะกำลังดำเนินการแก้ไขเท่านั้น';
+
+            case 'accept_resolution':
+                if (! $isRequester && ! $user->isHelpdesk()) {
+                    abort(403, 'เฉพาะผู้แจ้งหรือ Helpdesk เท่านั้นที่ยืนยันรับงานได้');
+                }
+
+                return $ticket->status === 'resolved'
+                    ? null
+                    : 'ยืนยันรับงานได้เฉพาะใบงานที่อยู่ในสถานะรอผู้แจ้งกดรับงานเท่านั้น';
+
+            case 'close':
+                if (! $user->isManager()) {
+                    abort(403, 'เฉพาะหัวหน้างาน (Manager) เท่านั้นที่ตรวจสอบใบงานได้');
+                }
+
+                return $ticket->status === 'closed'
+                    ? null
+                    : 'หัวหน้างานตรวจสอบได้เฉพาะใบงานที่ปิดแล้วเท่านั้น';
+
+            case 'start_preventive_measure':
+                return $ticket->requires_preventive_measure
+                    && in_array($ticket->preventive_measure, [null, 'assigned', 'in_progress'], true)
+                    ? null
+                    : 'ไม่สามารถเริ่มมาตรการป้องกัน (Task 2) ได้ในสถานะปัจจุบัน';
+
+            case 'preventive_action':
+                if (! $user->isTechnician() || ($ticket->escalated_to_team && ! $this->belongsToAssignedTeam($user, $ticket))) {
+                    abort(403, 'เฉพาะช่างเฉพาะทาง (Tier 2) ของทีมที่รับผิดชอบเท่านั้นที่บันทึก Task 2 ได้');
+                }
+
+                return $ticket->requires_preventive_measure
+                    && in_array($ticket->preventive_measure, ['in_progress', 'pending_review'], true)
+                    ? null
+                    : 'ไม่สามารถบันทึก Task 2 ได้ในสถานะปัจจุบัน';
+
+            case 'close_preventive_measure':
+                if (! $user->isManager()) {
+                    abort(403, 'เฉพาะหัวหน้างาน (Manager) เท่านั้นที่ปิดมาตรการป้องกันได้');
+                }
+
+                return $ticket->preventive_measure === 'pending_review'
+                    ? null
+                    : 'ปิดมาตรการป้องกันได้เฉพาะเมื่อ Task 2 อยู่ในสถานะรอหัวหน้าตรวจสอบเท่านั้น';
+        }
+
+        return null;
+    }
+
+    /**
+     * ผู้ที่ดำเนินงานใบงานได้: Manager/Admin ทุกใบ, สมาชิกทีมที่รับเรื่อง, หรือ Helpdesk เมื่อยังไม่ส่งต่อทีม
+     */
+    private function canWorkOnTicket(User $user, HelpdeskCase $ticket): bool
+    {
+        if ($user->isAdministrator() || $user->isManager()) {
+            return true;
+        }
+
+        if ($ticket->escalated_to_team) {
+            return $this->belongsToAssignedTeam($user, $ticket);
+        }
+
+        return $user->isHelpdesk();
+    }
+
+    /**
+     * ตรวจว่าผู้ใช้สังกัดทีมที่ใบงานถูกส่งต่อไป (รองรับ legacy role team_* และตาราง team_user)
+     */
+    private function belongsToAssignedTeam(User $user, HelpdeskCase $ticket): bool
+    {
+        $teamMap = [
+            'team_hardware' => Team::where('code', 'HW')->value('name') ?? 'Hardware',
+            'team_network' => Team::where('code', 'NET')->value('name') ?? 'Network production',
+            'team_software' => Team::where('code', 'SW')->value('name') ?? 'Software',
+        ];
+        $userTeam = $teamMap[$user->role] ?? null;
+        $networkNames = ['Network', 'Network production'];
+
+        return ($userTeam !== null && $userTeam === $ticket->escalated_to_team)
+            || (in_array($ticket->escalated_to_team, $networkNames, true) && in_array($userTeam, $networkNames, true))
+            || $user->teams()->where('name', $ticket->escalated_to_team)->exists();
     }
 }

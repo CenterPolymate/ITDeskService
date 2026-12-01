@@ -30,7 +30,16 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * บัญชีถูกระงับหรือไม่ (null = ยังไม่โหลดค่าจาก DB ซึ่งค่าเริ่มต้นคือ active)
+     */
+    public function isSuspended(): bool
+    {
+        return $this->is_active === false;
     }
 
     /**
