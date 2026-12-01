@@ -479,11 +479,11 @@
 - [x] **ข้อกำหนดสถาปัตยกรรมการจัดการบัญชี, Promote และ Demote (Issue #1 Architecture Finalized):**
   - [x] สรุปขอบเขตความต้องการ: ผู้ใช้ทั่วไปสมัครบัญชีเอง, สงวนสิทธิ์จัดการบัญชีให้ Administrator เท่านั้น, Helpdesk และ Manager ส่งลิงก์รีเซ็ตได้อย่างเดียว, Tier 3 Manager เลื่อนขั้น (Promote) ผู้ใช้ทั่วไปเป็น Helpdesk หรือช่างในทีมที่ตนดูแลได้ (มีระบบตรวจ Separation of Duties ป้องกันผู้มีเคสค้าง) พร้อมระบบลดบทบาท (Demote) คืนสู่ผู้ใช้ทั่วไปและส่งอีเมลแจ้งเตือน
 
-## Phase 21: Status & SLA Column Presentation Refinement (⏳ Issue #4 อยู่ระหว่างรอพิจารณาแนวทาง)
-- [ ] **การจัดระเบียบคอลัมน์ "สถานะ (Status & SLA)" บน IT Staff Dashboard:**
-  - [ ] ลดการซ้อน Badges หลายชั้นในแนวตั้ง (Vertical Stacking) ในเซลล์เดียว (`<td>`)
-  - [ ] จัดระเบียบการเชื่อมโยงสถานะ Task 2 (PCAR) ให้สอดคล้องกับเลขที่ `#PCAR-xxxx` ในคอลัมน์ Ticket No
-  - [ ] ปรับปรุงการแสดงผลสถานะหลักและผลลัพธ์ SLA ให้กระชับ สม่ำเสมอ และอ่านง่าย
+## Phase 21: Status & SLA Column Presentation Refinement (✅ Issue #4 ดำเนินการแล้วเสร็จ)
+- [x] **การจัดระเบียบคอลัมน์ "สถานะ (Status & SLA)" บน IT Staff Dashboard:** (ทางเลือก 1+2)
+  - [x] ลดการซ้อน Badges ในเซลล์สถานะเหลือไม่เกิน 2 บรรทัด (ป้ายสถานะ + SLA หรือเหตุผลยกเลิก)
+  - [x] ย้ายสถานะ Task 2 (PCAR) ไปอยู่คู่กับเลข `#PCAR-xxxx` ในคอลัมน์ Ticket No (`renderPcarInfo()`)
+  - [x] SLA แสดงเป็นข้อความ Inline มีจุดสี (`renderSlaStatus()`) แทน Pill ซ้อนชั้น
 
 ## Phase 22: Go-Live Security Audit & Hardening (✅ ดำเนินการแล้วเสร็จ)
 - [x] **ตรวจสอบความพร้อมก่อนขึ้นระบบจริงแบบอ่านอย่างเดียว (Read-only Audit):** ครอบคลุม Source Code, Routes, Database, Frontend Build, Dependencies และค่าคอนฟิกบน Server จริง พร้อมพิสูจน์ช่องโหว่ด้วยเทสต์ชั่วคราวบน SQLite in-memory ก่อนแก้ไข
