@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\HelpdeskCase;
 use App\Models\TicketComment;
+use App\Services\TicketFileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,7 +32,8 @@ class TicketCommentController extends Controller
 
         $path = null;
         if ($request->hasFile('attachment')) {
-            $path = $request->file('attachment')->store('comments', 'public');
+            // เก็บบน disk ส่วนตัว เปิดได้เฉพาะผ่าน Route ที่ตรวจสิทธิ์ (files.comment)
+            $path = app(TicketFileService::class)->store($request->file('attachment'), 'comments');
         }
 
         TicketComment::create([

@@ -39,6 +39,14 @@ class HelpdeskCase extends Model
         'is_near_overdue',
     ];
 
+    /**
+     * ผู้ใช้ทั่วไปเห็นได้เฉพาะใบงานที่ตนเป็นผู้แจ้ง ส่วนทีม IT และ Admin เห็นได้ทุกใบ
+     */
+    public function isVisibleTo(User $user): bool
+    {
+        return $user->role !== 'user' || $this->requester_email === $user->email;
+    }
+
     public function attachments()
     {
         return $this->morphMany(Attachment::class, 'attachable');

@@ -300,7 +300,7 @@ export default function Index({ backups = [] }) {
                                         <li>กด <strong>"ดาวน์โหลด"</strong> ไฟล์ <code>.zip</code> จากตารางด้านบนไปไว้ที่เครื่องคอมพิวเตอร์ของคุณ</li>
                                         <li>แตกไฟล์ <code>.zip</code> จะพบไฟล์ <code>.sql</code> ในโฟลเดอร์ <code>db-dumps</code> และไฟล์รูปภาพ</li>
                                         <li>นำไฟล์ <code>.sql</code> ไป Import เข้าฐานข้อมูลเดิมผ่าน <strong>phpMyAdmin</strong> หรือเมนู Databases ใน CloudPanel</li>
-                                        <li>(หากเป็น Full Backup) ให้นำไฟล์รูปภาพทั้งหมด อัปโหลดไปวางทับในโฟลเดอร์ <code>/storage/app/public</code> ของเซิร์ฟเวอร์</li>
+                                        <li>(หากเป็น Full Backup) ให้นำโฟลเดอร์ <code>storage/app/private/attachments</code> และ <code>storage/app/private/comments</code> (รูปแนบของใบงาน) รวมถึง <code>storage/app/public/branding</code> (โลโก้) อัปโหลดไปวางทับในตำแหน่งเดียวกันบนเซิร์ฟเวอร์</li>
                                     </ol>
                                 </div>
                             </div>

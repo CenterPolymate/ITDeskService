@@ -745,11 +745,11 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                         {ticket.attachments.map((att, idx) => (
                                             <div
                                                 key={idx}
-                                                onClick={() => setPreviewImage(`/storage/${att.file_path}`)}
+                                                onClick={() => setPreviewImage(att.url)}
                                                 className="cursor-pointer group relative border-2 border-slate-100 rounded-2xl overflow-hidden bg-slate-50 p-1.5 shadow-sm hover:shadow-md transition"
                                             >
                                                 <img
-                                                    src={`/storage/${att.file_path}`}
+                                                    src={att.url}
                                                     alt="Evidence"
                                                     className="w-32 h-32 sm:w-40 sm:h-40 object-cover rounded-xl group-hover:scale-105 transition-transform duration-300"
                                                 />
@@ -1708,14 +1708,14 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                         </span>
                                                     </div>
                                                     <p className="text-sm whitespace-pre-wrap leading-relaxed">{comment.message}</p>
-                                                    {comment.attachment_path && (
+                                                    {comment.attachment_url && (
                                                         <div className="mt-2.5">
                                                             <div
-                                                                onClick={() => setPreviewImage(`/storage/${comment.attachment_path}`)}
+                                                                onClick={() => setPreviewImage(comment.attachment_url)}
                                                                 className="cursor-pointer group relative inline-block rounded-xl overflow-hidden border border-slate-200/80 shadow-xs hover:shadow-md transition max-w-[200px]"
                                                             >
                                                                 <img
-                                                                    src={`/storage/${comment.attachment_path}`}
+                                                                    src={comment.attachment_url}
                                                                     alt="Chat Attachment"
                                                                     className="max-h-36 object-cover rounded-xl group-hover:scale-105 transition-transform duration-200"
                                                                     loading="lazy"

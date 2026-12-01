@@ -8,6 +8,7 @@ use App\Models\HelpdeskCase;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\SlaService;
+use App\Services\TicketFileService;
 use App\Services\TicketNumberService;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\RedirectResponse;
@@ -108,7 +109,8 @@ class TicketController extends Controller
         // Handle File Upload (Max 2 files)
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('attachments', 'public');
+                // เก็บบน disk ส่วนตัว เปิดได้เฉพาะผ่าน Route ที่ตรวจสิทธิ์ (files.attachment)
+                $path = app(TicketFileService::class)->store($file, 'attachments');
                 $ticket->attachments()->create([
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
@@ -156,7 +158,7 @@ class TicketController extends Controller
 
         // Check if user has permission to view
         $user = Auth::user();
-        if ($user->role === 'user' && $ticket->requester_email !== $user->email) {
+        if (! $ticket->isVisibleTo($user)) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -196,7 +198,7 @@ class TicketController extends Controller
 
         // Check if user has permission to view
         $user = Auth::user();
-        if ($user->role === 'user' && $ticket->requester_email !== $user->email) {
+        if (! $ticket->isVisibleTo($user)) {
             abort(403, 'Unauthorized action.');
         }
 

@@ -16,6 +16,19 @@ class TicketComment extends Model
         'attachment_path',
     ];
 
+    /**
+     * @var list<string>
+     */
+    protected $appends = ['attachment_url'];
+
+    /**
+     * URL สำหรับเปิดรูปแนบผ่าน Route ที่ตรวจสิทธิ์ (null หากไม่มีไฟล์แนบ)
+     */
+    public function getAttachmentUrlAttribute(): ?string
+    {
+        return $this->attachment_path ? route('files.comment', $this->id) : null;
+    }
+
     public function case()
     {
         return $this->belongsTo(HelpdeskCase::class, 'helpdesk_case_id');

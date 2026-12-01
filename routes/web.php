@@ -23,6 +23,7 @@ use App\Http\Controllers\SystemStatusController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TicketCommentController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\TicketFileController;
 use App\Http\Controllers\UserManagementController;
 
 Route::post('/api/line/webhook', [LineWebhookController::class, 'handle']);
@@ -45,6 +46,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Ticket Comments Route
     Route::post('/tickets/{id}/comments', [TicketCommentController::class, 'store'])->name('tickets.comments.store');
+
+    // Ticket Files (ไฟล์แนบเปิดได้เฉพาะผู้ที่มีสิทธิ์ดูใบงาน)
+    Route::get('/files/attachments/{attachment}', [TicketFileController::class, 'attachment'])->name('files.attachment');
+    Route::get('/files/comments/{comment}', [TicketFileController::class, 'comment'])->name('files.comment');
+    Route::get('/files/tickets/{ticket}', [TicketFileController::class, 'legacy'])->name('files.ticket');
 
     // SLA Management
     // (Removed as SLA is now globally fixed at 4 hours)

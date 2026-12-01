@@ -351,11 +351,11 @@
                         @if ($ticket->attachments && $ticket->attachments->count() > 0)
                             @php $imgCount = $ticket->attachments->count(); @endphp
                             @foreach ($ticket->attachments as $attachment)
-                                <img src="{{ asset('storage/' . $attachment->file_path) }}" alt="Attachment"
+                                <img src="{{ route('files.attachment', $attachment->id) }}" alt="Attachment"
                                     class="{{ $imgCount == 1 ? 'max-w-[95%]' : 'max-w-[48%]' }} max-h-full object-contain p-[2px]">
                             @endforeach
                         @elseif ($ticket->attachment_path)
-                            <img src="{{ asset('storage/' . $ticket->attachment_path) }}" alt="Attachment"
+                            <img src="{{ route('files.ticket', $ticket->id) }}" alt="Attachment"
                                 class="max-w-[95%] max-h-full object-contain p-[2px]">
                         @endif
                     </div>
