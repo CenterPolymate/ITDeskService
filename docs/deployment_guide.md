@@ -82,6 +82,7 @@ php artisan storage:link
 # ตั้งค่าสิทธิ์โฟลเดอร์ storage และ bootstrap/cache
 chmod -R 775 storage bootstrap/cache
 ```
+> ห้ามใช้ `chmod -R 777` ไม่ว่ากรณีใด หากพบไฟล์ที่ทุกคนเขียนได้ ให้ใช้ `chmod o-w` ตามข้อ 3.3
 
 ### 2.5 Migration และ Caching
 ```bash
@@ -126,7 +127,16 @@ php artisan view:cache
 - PHP-FPM (เว็บ) ทำงานในชื่อ site user `itdeskservice-demo` ส่วน SSH/Cron ใช้ `itdeskservice` ซึ่งอยู่กลุ่ม `itdeskservice-demo` เดียวกัน
 - Disk `local` (`storage/app/private`) ตั้งค่าให้สร้างไฟล์ `0660` และโฟลเดอร์ `0770` (ใน `config/filesystems.php`) ทั้งสองผู้ใช้จึงอ่าน/เขียนไฟล์ของกันและกันได้
 - โฟลเดอร์ไฟล์แนบที่สร้างไว้ก่อนการแก้ไขนี้ต้องปรับสิทธิ์ด้วยมือ: `chmod 2770 storage/app/private/attachments storage/app/private/comments` (ดูผลได้ที่แถว "โฟลเดอร์ไฟล์แนบ" ในหน้าสถานะระบบ)
-- โฟลเดอร์ `storage` ควรเป็น `775` ไม่ใช่ `777` แต่เจ้าของคือ `itdeskservice-demo` ผู้ใช้ SSH `itdeskservice` จึงเปลี่ยนไม่ได้ ให้แก้ผ่าน CloudPanel → File Manager → `storage` → Permissions `775` (ไม่ติ๊ก Recursive)
+- `storage` และ `bootstrap/cache` ต้องไม่มีไฟล์ที่ทุกคนเขียนได้ (`777`) เนื่องจากไฟล์มีเจ้าของ 2 คน และแต่ละคนเปลี่ยนสิทธิ์ได้เฉพาะไฟล์ของตน จึงต้องรัน 2 รอบ (ถอดเฉพาะสิทธิ์เขียนของผู้ใช้อื่น สิทธิ์เจ้าของและกลุ่มยังอยู่ครบ):
+  ```bash
+  # รอบที่ 1: ผู้ใช้ SSH itdeskservice
+  find storage bootstrap/cache -user itdeskservice -perm -o+w \( -type f -o -type d \) -exec chmod o-w {} +
+  # รอบที่ 2: Site User itdeskservice-demo (ssh itdeskservice-demo@192.168.7.122 ดูรหัสที่ CloudPanel → Site → Settings)
+  find storage bootstrap/cache -user itdeskservice-demo -perm -o+w \( -type f -o -type d \) -exec chmod o-w {} +
+  # ตรวจ: ต้องได้ 0
+  find storage bootstrap/cache -perm -o+w | wc -l
+  ```
+  หากรันรอบที่ 2 ด้วย `itdeskservice` จะขึ้น `Operation not permitted` (ไม่มีอะไรเสียหาย) ให้ตรวจ prompt ว่าเป็น `itdeskservice-demo@webserver` ก่อน และใช้ Site User เฉพาะงานนี้ งานประจำ เช่น `git pull` ให้ใช้ `itdeskservice`
 
 ---
 
@@ -166,7 +176,7 @@ php artisan view:cache
 storage/app/private/ITDeskService/
 ```
 - ไฟล์ถูกเข้ารหัส AES-256 ด้วย `BACKUP_ARCHIVE_PASSWORD` ใน `.env` (ตั้งเมื่อ 1 ธันวาคม 2026) **ต้องจดรหัสนี้เก็บไว้นอก Server** (Password Manager หรือซองปิดผนึก) หากไม่มีรหัสจะเปิดไฟล์ Backup ไม่ได้
-- รหัสต้องยาวอย่างน้อย 16 ตัว ห้ามมีช่องว่างและ `' " $ # \` ให้เพิ่มด้วยคำสั่งที่ไม่แสดงรหัสบนจอ:
+- รหัสห้ามมีช่องว่างและ `' " $ # \` (ปัจจุบันใช้รหัส 10 ตัวตามที่ผู้ดูแลกำหนด) ให้เพิ่มด้วยคำสั่งที่ไม่แสดงรหัสบนจอ:
   ```bash
   read -rsp "รหัส Backup: " P; echo; printf "BACKUP_ARCHIVE_PASSWORD='%s'\n" "$P" >> .env; unset P; php artisan config:clear
   ```
@@ -175,6 +185,8 @@ storage/app/private/ITDeskService/
 
 ### 5.2 สำเนานอก Server (Off-site Copy)
 - โน้ตบุ๊กผู้ดูแลระบบดึงไฟล์ Backup ล่าสุดทุกวันด้วย Task Scheduler `ITDeskService Backup Pull` (09:00 น. และทุกครั้งที่ล็อกอิน, ตามดึงย้อนหลังหากเครื่องปิด) ผ่าน `scp` ด้วย SSH Key เฉพาะ `~/.ssh/itdesk_backup`
+- **Public Key ต้องเพิ่มผ่าน CloudPanel** (Site → SSH/FTP → SSH User `itdeskservice` → SSH Keys) ห้ามเพิ่มด้วยมือใน `~/.ssh/authorized_keys` เพราะ CloudPanel เขียนทับไฟล์นี้ได้ (เคยหายไปแล้วครั้งหนึ่ง ทำให้ขึ้น `Permission denied (publickey,password)`)
+- ตรวจว่ารหัสที่จดไว้เปิดไฟล์ล่าสุดได้ด้วย `%USERPROFILE%\ITDeskBackup\check-backup-password.ps1` (แตกเฉพาะ SQL dump ไปโฟลเดอร์ชั่วคราวแล้วลบทันที)
 - สคริปต์ `%USERPROFILE%\ITDeskBackup\pull-backup.ps1` ตรวจขนาดไฟล์เทียบกับ Server, ดึงเฉพาะไฟล์ที่เข้ารหัสแล้ว, เก็บ 60 วัน และบันทึกผลใน `pull-backup.log`
 - ต้องต่อเครือข่ายบริษัทที่เข้าถึงพอร์ต 22 ของ Server ได้ และควรย้ายไปเครื่องที่เปิดตลอด (File Server/NAS) ในอนาคต
 

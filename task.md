@@ -403,8 +403,10 @@
   - [x] **สิทธิ์ไฟล์แนบระหว่าง PHP-FPM กับ SSH/Cron:** disk `local` สร้างไฟล์ `0660` / โฟลเดอร์ `0770` (`config/filesystems.php`) และหน้าสถานะระบบเพิ่มแถว "โฟลเดอร์ไฟล์แนบ (attachments, comments)" บน Server แก้โฟลเดอร์เดิมด้วย `chmod 2770`
   - [x] **Queue Worker บน Server:** พบอีเมลแจ้งเตือน SLA ค้างในคิว 142 งาน (16–20 ต.ค.) ที่ไม่เคยถูกส่ง ล้างคิวแล้วเพิ่ม Cron `queue:work --stop-when-empty --max-time=55 --tries=3` ทุกนาที (คู่กับ `schedule:run`)
   - [x] อัปเดต `docs/deployment_guide.md`: Crontab 2 บรรทัด, ตารางงานตามเวลาจริง, สิทธิ์ผู้ใช้บน Server, การเข้ารหัส/สำเนานอก Server/ขั้นตอน Restore และปัญหาที่พบบ่อยใหม่
-  - [ ] **S4:** ปรับสิทธิ์โฟลเดอร์ `storage` จาก `777` เป็น `775` ผ่าน CloudPanel File Manager (ผู้ใช้ SSH เปลี่ยนเองไม่ได้)
-  - [ ] เปลี่ยน `BACKUP_ARCHIVE_PASSWORD` เป็นรหัสที่ยาวอย่างน้อย 16 ตัว และลบ Backup เก่าที่ไม่ได้เข้ารหัสบน Server
+  - [x] **S4 – ถอดสิทธิ์ "ทุกคนเขียนได้" (777) ออกจาก `storage` และ `bootstrap/cache`:** ใช้ `chmod o-w` 2 รอบตามเจ้าของไฟล์ (รอบแรกด้วยผู้ใช้ SSH `itdeskservice` รอบสองด้วย Site User `itdeskservice-demo`) ผล `storage` = `775` และไม่เหลือไฟล์ที่ทุกคนเขียนได้ (`find ... -perm -o+w` = 0)
+  - [x] **ลบ Backup เก่าที่ไม่ได้เข้ารหัสบน Server** 25 ไฟล์ (1 พ.ย. – 1 ธ.ค. 00:00 น., ราว 950 MB) เหลือเฉพาะไฟล์ที่เข้ารหัสตั้งแต่ `2026-12-01-16-59-35.zip`
+  - [x] **SSH Key สำหรับดึง Backup ถูกเขียนทับ:** Key ที่เพิ่มด้วยมือใน `~/.ssh/authorized_keys` หายไป จึงเพิ่มใหม่ผ่าน CloudPanel → Site → SSH/FTP → SSH Keys เพื่อไม่ให้ถูกเขียนทับอีก และรัน Task ดึง Backup ผ่านอีกครั้ง
+  - [x] **รหัส Backup:** ผู้ใช้ตัดสินใจคงรหัส 10 ตัวที่ตั้งไว้ (ไม่บังคับ 16 ตัว) พร้อมสคริปต์ `check-backup-password.ps1` บนโน้ตบุ๊กสำหรับตรวจว่ารหัสที่จดไว้เปิดไฟล์ Backup ล่าสุดได้
 
 ---
 
