@@ -530,71 +530,68 @@ export default function ItStaffDashboard({ cases, stats, teams = [], technician_
             return null;
         }
 
-        if (caseItem.status === 'resolved' || caseItem.status === 'closed') {
-            if (caseItem.sla_due_at) {
-                const completionTime = caseItem.resolved_at
-                    ? new Date(caseItem.resolved_at).getTime()
-                    : (caseItem.closed_at ? new Date(caseItem.closed_at).getTime() : null);
+        // SLA แสดงเป็นข้อความเล็กมีจุดสีใต้ป้ายสถานะ (Issue #4) ไม่ใช้ Pill ซ้อนอีกชั้น
+        const slaLine = (dotClass, textClass, text, pulse = false) => (
+            <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${textClass}`}>
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass} ${pulse ? 'animate-pulse' : ''}`} />
+                {text}
+            </span>
+        );
 
-                if (completionTime) {
-                    const dueTime = new Date(caseItem.sla_due_at).getTime();
-                    if (completionTime > dueTime) {
-                        return (
-                            <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700 border border-rose-200 shadow-2xs">
-                                เกิน SLA
-                            </span>
-                        );
-                    }
-                    return (
-                        <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-2xs">
-                            ตาม SLA
-                        </span>
-                    );
-                }
-            }
-            return (
-                <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-2xs">
-                    ตาม SLA
-                </span>
-            );
+        if (caseItem.status === 'resolved' || caseItem.status === 'closed') {
+            const completedAt = caseItem.resolved_at || caseItem.closed_at;
+            const breached = caseItem.sla_due_at && completedAt
+                && new Date(completedAt).getTime() > new Date(caseItem.sla_due_at).getTime();
+
+            return breached
+                ? slaLine('bg-rose-500', 'text-rose-600', 'เกิน SLA')
+                : slaLine('bg-emerald-500', 'text-emerald-600', 'ตาม SLA');
         }
 
         if (!caseItem.sla_due_at) return null;
 
-        const due = new Date(caseItem.sla_due_at);
-        const now = new Date();
-        const diffMs = due.getTime() - now.getTime();
-        const isOverdue = diffMs < 0;
+        const diffMs = new Date(caseItem.sla_due_at).getTime() - Date.now();
         const absMinutes = Math.floor(Math.abs(diffMs) / (1000 * 60));
         const hours = Math.floor(absMinutes / 60);
         const minutes = absMinutes % 60;
         const timeText = hours > 0 ? `${hours} ชม. ${minutes} นาที` : `${minutes} นาที`;
 
-        if (isOverdue) {
-            return (
-                <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] font-bold rounded-full bg-rose-100 text-rose-700 border border-rose-200 animate-pulse">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                    เกิน {timeText}
-                </span>
-            );
+        if (diffMs < 0) {
+            return slaLine('bg-rose-500', 'text-rose-600', `เกิน SLA ${timeText}`, true);
         }
 
         if (absMinutes <= 60) {
-            return (
-                <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200 animate-pulse">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                    เหลืออีก {timeText}
-                </span>
-            );
+            return slaLine('bg-amber-500', 'text-amber-700', `เหลือ ${timeText}`, true);
         }
 
+        return slaLine('bg-slate-300', 'text-slate-500', `เหลือ ${timeText}`);
+    };
+
+    // เลข P-CAR + สถานะ Task 2 อยู่ด้วยกันในคอลัมน์รหัสใบงาน (Issue #4)
+    const renderPcarInfo = (caseItem) => {
+        if (!caseItem.pcar_no && !caseItem.task2_status_label) {
+            return null;
+        }
+
+        const pcarCancelled = caseItem.pcar_cancellation_reason && caseItem.preventive_measure === 'cancelled';
+
         return (
-            <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] font-medium rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                <svg className="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                เหลือ {timeText}
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                {caseItem.pcar_no && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
+                        #{caseItem.pcar_no}
+                    </span>
+                )}
+                {caseItem.task2_status_label && (
+                    <span
+                        className={`px-2 py-0.5 inline-flex text-[10px] leading-4 font-bold rounded-full ${caseItem.task2_status_color}`}
+                        title={pcarCancelled ? `เหตุผลยกเลิก Task 2: ${caseItem.pcar_cancellation_reason}` : undefined}
+                    >
+                        {pcarCancelled && <span className="mr-0.5">⚠️</span>}
+                        {caseItem.task2_status_label.replace(/^PCAR:\s*/, '')}
+                    </span>
+                )}
+            </div>
         );
     };
 
@@ -1758,11 +1755,6 @@ export default function ItStaffDashboard({ cases, stats, teams = [], technician_
                                             <div className="flex justify-between items-start mb-2">
                                                 <div className="flex items-center gap-1.5 flex-wrap">
                                                     <span className="text-sm font-bold text-indigo-600">#{caseItem.ticket_no}</span>
-                                                    {caseItem.pcar_no && (
-                                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-                                                            #{caseItem.pcar_no}
-                                                        </span>
-                                                    )}
                                                     {isHighlighted && (
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-xs">
                                                             <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
@@ -1770,16 +1762,12 @@ export default function ItStaffDashboard({ cases, stats, teams = [], technician_
                                                         </span>
                                                     )}
                                                 </div>
-                                                <div className="flex flex-col items-end gap-1">
+                                                <div className="flex flex-col items-end gap-1 shrink-0">
                                                     {getStatusBadge(caseItem.status, caseItem.status_label)}
                                                     {renderSlaStatus(caseItem)}
-                                                    {caseItem.task2_status_label && (
-                                                        <span className={`px-2 py-0.5 inline-flex text-[10px] leading-4 font-bold rounded-full shadow-sm ${caseItem.task2_status_color}`}>
-                                                            {caseItem.task2_status_label}
-                                                        </span>
-                                                    )}
                                                 </div>
                                             </div>
+                                            <div className="-mt-1 mb-2 empty:hidden">{renderPcarInfo(caseItem)}</div>
 
                                             <h4
                                                 className="text-base font-semibold text-gray-900 mb-1 leading-tight line-clamp-2"
@@ -1922,11 +1910,6 @@ export default function ItStaffDashboard({ cases, stats, teams = [], technician_
                                                             >
                                                                 #{caseItem.ticket_no}
                                                             </a>
-                                                            {caseItem.pcar_no && (
-                                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-                                                                    #{caseItem.pcar_no}
-                                                                </span>
-                                                            )}
                                                             {isHighlighted && (
                                                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white shadow-xs animate-bounce">
                                                                     <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
@@ -1934,6 +1917,7 @@ export default function ItStaffDashboard({ cases, stats, teams = [], technician_
                                                                 </span>
                                                             )}
                                                         </div>
+                                                        {renderPcarInfo(caseItem)}
                                                         <div className="text-xs text-gray-400 mt-0.5">
                                                             {formatRelativeTime(caseItem.created_at)}
                                                         </div>
@@ -1972,38 +1956,19 @@ export default function ItStaffDashboard({ cases, stats, teams = [], technician_
 
                                                     <td className="px-6 py-4 whitespace-nowrap">
                                                         {getStatusBadge(caseItem.status, caseItem.status_label)}
-                                                        {caseItem.status === 'cancelled' && caseItem.cancellation_reason && (
-                                                            <div className="mt-1">
+                                                        <div className="mt-1 empty:hidden">
+                                                            {caseItem.status === 'cancelled' && caseItem.cancellation_reason ? (
                                                                 <span
-                                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 text-slate-600 border border-slate-200 text-[11px] max-w-[220px] truncate"
+                                                                    className="inline-flex items-center gap-1 text-[11px] text-slate-500 max-w-[220px]"
                                                                     title={`เหตุผลที่ยกเลิก: ${caseItem.cancellation_reason}${caseItem.cancelled_by?.name ? ` (โดย ${caseItem.cancelled_by.name})` : ''}`}
                                                                 >
                                                                     <span className="text-slate-400 shrink-0">⛔</span>
                                                                     <span className="truncate">{caseItem.cancellation_reason}</span>
                                                                 </span>
-                                                            </div>
-                                                        )}
-                                                        <div className="mt-1">
-                                                            {renderSlaStatus(caseItem)}
+                                                            ) : (
+                                                                renderSlaStatus(caseItem)
+                                                            )}
                                                         </div>
-                                                        {caseItem.task2_status_label && (
-                                                            <div className="mt-1">
-                                                                <span className={`px-2.5 py-0.5 inline-flex text-[10px] leading-4 font-bold rounded-full shadow-sm ${caseItem.task2_status_color}`}>
-                                                                    {caseItem.task2_status_label}
-                                                                </span>
-                                                            </div>
-                                                        )}
-                                                        {caseItem.pcar_cancellation_reason && caseItem.preventive_measure === 'cancelled' && (
-                                                            <div className="mt-1">
-                                                                <span
-                                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11px] max-w-[220px] truncate"
-                                                                    title={`เหตุผลยกเลิก Task 2: ${caseItem.pcar_cancellation_reason}`}
-                                                                >
-                                                                    <span>⚠️</span>
-                                                                    <span className="truncate">{caseItem.pcar_cancellation_reason}</span>
-                                                                </span>
-                                                            </div>
-                                                        )}
                                                     </td>
 
                                                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
