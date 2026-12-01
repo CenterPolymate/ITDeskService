@@ -27,7 +27,7 @@ use App\Http\Controllers\UserManagementController;
 Route::post('/api/line/webhook', [LineWebhookController::class, 'handle']);
 
 Route::get('/line/link-account', [LineLiffController::class, 'showLoginForm']);
-Route::post('/line/link-account', [LineLiffController::class, 'linkAccount']);
+Route::post('/line/link-account', [LineLiffController::class, 'linkAccount'])->middleware('throttle:5,1');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

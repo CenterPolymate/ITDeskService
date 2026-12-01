@@ -35,4 +35,16 @@ return [
         ],
     ],
 
+    /*
+     * LINE OA (Messaging API) และ LIFF สำหรับผูกบัญชี
+     * อ่านผ่าน config() เท่านั้น เพื่อให้ทำงานได้หลัง php artisan config:cache
+     */
+    'line' => [
+        'channel_access_token' => env('LINE_BOT_CHANNEL_ACCESS_TOKEN', ''),
+        'channel_secret' => env('LINE_BOT_CHANNEL_SECRET', ''),
+        'liff_id' => env('LINE_LIFF_ID', ''),
+        // Channel ID ของ LINE Login channel ที่ LIFF app สังกัด (ใช้ตรวจสอบ ID Token ตอนผูกบัญชี)
+        'login_channel_id' => env('LINE_LOGIN_CHANNEL_ID', ''),
+    ],
+
 ];

@@ -88,7 +88,8 @@ class AppServiceProvider extends ServiceProvider
             }
 
             // หากไม่มีการระบุ BACKUP_NOTIFICATION_EMAIL ให้ปิด notification ทั้งหมดเพื่อป้องกัน SMTP Error
-            if (empty(env('BACKUP_NOTIFICATION_EMAIL'))) {
+            // (config/backup.php กำหนดช่องทางเป็นค่าว่างเมื่อไม่ได้ตั้ง BACKUP_NOTIFICATION_EMAIL จึงตรวจจาก config แทน env() เพื่อรองรับ config:cache)
+            if (empty(array_filter(config('backup.notifications.notifications', [])))) {
                 config(['backup.notifications.notifications' => []]);
             }
         } catch (\Throwable $e) {

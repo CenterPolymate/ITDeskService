@@ -20,8 +20,8 @@ class LineWebhookController extends Controller
 
     public function __construct()
     {
-        $httpClient = new CurlHTTPClient(env('LINE_BOT_CHANNEL_ACCESS_TOKEN', ''));
-        $this->bot = new LINEBot($httpClient, ['channelSecret' => env('LINE_BOT_CHANNEL_SECRET', '')]);
+        $httpClient = new CurlHTTPClient((string) config('services.line.channel_access_token'));
+        $this->bot = new LINEBot($httpClient, ['channelSecret' => (string) config('services.line.channel_secret')]);
     }
 
     public function handle(Request $request)
@@ -66,7 +66,20 @@ class LineWebhookController extends Controller
                 return;
             }
 
-            $ticket = HelpdeskCase::where('ticket_no', $ticketNo)->first();
+            // ต้องผูกบัญชีก่อน และผู้ใช้ทั่วไปดูได้เฉพาะใบงานของตนเอง (สิทธิ์เดียวกับหน้าเว็บ)
+            $linkedUser = $userId ? User::where('line_user_id', $userId)->first() : null;
+
+            if (! $linkedUser || $linkedUser->isSuspended()) {
+                $this->bot->replyMessage($replyToken, new TextMessageBuilder("⚠️ กรุณาผูกบัญชีผู้ใช้ระบบก่อนเช็คสถานะครับ\n\nคลิกลิงก์นี้เพื่อผูกบัญชี:\n".url('/line/link-account')));
+
+                return;
+            }
+
+            $ticket = HelpdeskCase::where('ticket_no', $ticketNo)
+                ->when($linkedUser->role === 'user', function ($query) use ($linkedUser) {
+                    $query->where('requester_email', $linkedUser->email);
+                })
+                ->first();
 
             if (! $ticket) {
                 $this->bot->replyMessage($replyToken, new TextMessageBuilder("ไม่พบหมายเลข Ticket: {$ticketNo} ในระบบครับ"));
@@ -89,6 +102,12 @@ class LineWebhookController extends Controller
             $user = null;
             if ($userId) {
                 $user = User::where('line_user_id', $userId)->first();
+            }
+
+            if ($user && $user->isSuspended()) {
+                $this->bot->replyMessage($replyToken, new TextMessageBuilder('⚠️ บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบครับ'));
+
+                return;
             }
 
             if (! $user) {
