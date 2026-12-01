@@ -64,6 +64,15 @@
     "src": "resources/css/app.css",
     "isEntry": true
   },
+  "resources/css/standalone.css": {
+    "file": "assets/standalone-CZ9Diipj.css",
+    "name": "standalone",
+    "names": [
+      "standalone.css"
+    ],
+    "src": "resources/css/standalone.css",
+    "isEntry": true
+  },
   "resources/js/Pages/AuditLogs/Index.jsx": {
     "file": "assets/Index-Cedckouf.js",
     "name": "Index",

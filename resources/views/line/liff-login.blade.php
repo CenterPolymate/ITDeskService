@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ผูกบัญชี ITDeskService</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/standalone.css')
     <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>

@@ -1,0 +1,6 @@
+/* สไตล์ของหน้า Standalone (หน้าพิมพ์ P-CAR และหน้า LIFF) build ด้วย Vite แทน cdn.tailwindcss.com */
+@config "../../tailwind.standalone.config.js";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

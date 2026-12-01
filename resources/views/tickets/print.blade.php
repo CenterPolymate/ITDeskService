@@ -5,11 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>P-CAR Report - {{ $ticket->pcar_no }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body {
-            font-family: 'Sarabun', sans-serif;
+            font-family: 'Sarabun', 'Tahoma', 'Leelawadee UI', sans-serif;
             background-color: #f3f4f6;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -177,6 +176,10 @@
             margin-top: 4px;
         }
     </style>
+    {{-- Tailwind build ในเครื่องแทน cdn.tailwindcss.com (ทำงานได้แม้ไม่มีอินเทอร์เน็ต)
+         ต้องโหลดหลัง <style> ด้านบน ให้ลำดับ CSS เหมือนเดิม (CDN แทรกสไตล์ไว้ท้าย <head>) เพื่อคงหน้าตาแบบ Pixel-perfect
+         ฟอนต์ Sarabun ยังโหลดจาก Google Fonts หากเข้าไม่ได้จะใช้ฟอนต์ไทยของระบบแทน --}}
+    @vite('resources/css/standalone.css')
 </head>
 
 <body class="py-4">
