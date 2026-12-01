@@ -1,6 +1,6 @@
 # 🚀 Production Deployment & Server Maintenance Guide
 
-คู่มือการติดตั้ง, การ Deploy บนเซิร์ฟเวอร์จริง (CloudPanel / NGINX / PHP 8.3) และการตั้งค่างานอัตโนมัติ (Crontab / Scheduler) สำหรับระบบ **ITDeskService**
+คู่มือการติดตั้ง, การ Deploy บนเซิร์ฟเวอร์จริง (CloudPanel / NGINX / PHP 8.4) และการตั้งค่างานอัตโนมัติ (Crontab / Scheduler) สำหรับระบบ **ITDeskService**
 
 ---
 
@@ -17,13 +17,15 @@
 ## 1. ข้อมูลสภาพแวดล้อมระบบ (System Environment)
 
 - **Control Panel:** CloudPanel 2.x
-- **Operating System:** Ubuntu 22.04 LTS / 24.04 LTS
+- **Operating System:** Ubuntu 24.04 LTS (Server `192.168.7.122`, โดเมนภายใน `itdeskservice-demo.com` ผ่าน AD DNS, HTTPS ด้วยใบรับรอง Self-signed หมดอายุ 5 มีนาคม 2029)
 - **Web Server:** NGINX
-- **PHP Version:** PHP 8.3 (พร้อมส่วนขยาย `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `gd`, `zip`, `xml`, `bcmath`)
-- **Database:** MySQL 8.0 หรือ MariaDB 10.11+
-- **Node.js:** Node.js 18.x+ หรือ 20.x+ และ NPM
+- **PHP Version:** PHP 8.4 (พร้อมส่วนขยาย `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `gd`, `zip`, `xml`, `bcmath`)
+- **Database:** MySQL 8.4 (Percona Server)
+- **Node.js:** ใช้บนเครื่องพัฒนาเท่านั้น (`npm run build` แล้ว commit `public/build`) Server ไม่ต้องรัน npm
 - **Site Directory บน CloudPanel:**  
   `/home/itdeskservice-demo/htdocs/itdeskservice-demo.com`
+- **ผู้ใช้บน Server:** site user `itdeskservice-demo` (PHP-FPM) และ SSH user `itdeskservice` (Cron, git pull) อยู่กลุ่ม `itdeskservice-demo` เดียวกัน
+- **Branch ที่ Deploy:** `ITDeskService`
 
 ---
 
@@ -39,7 +41,7 @@ cd /home/itdeskservice-demo/htdocs/itdeskservice-demo.com
 git config --global --add safe.directory /home/itdeskservice-demo/htdocs/itdeskservice-demo.com
 
 # ดึงโค้ดล่าสุด
-git pull origin main
+git pull
 ```
 
 ### 2.2 ติดตั้ง Dependencies
@@ -98,24 +100,33 @@ php artisan view:cache
 
 ระบบ ITDeskService มีฟังก์ชันงานเบื้องหลังที่สำคัญอย่างยิ่ง เช่น การตรวจสอบ SLA ทุกนาที และการสำรองข้อมูลประจำวัน จึง**ต้องตั้งค่า Cron Job** บน CloudPanel ดังนี้:
 
-### 3.1 เพิ่ม Crontab บน CloudPanel
-ไปที่เมนู **Cron Jobs** ของไซต์บน CloudPanel หรือพิมพ์คำสั่ง:
+### 3.1 เพิ่ม Crontab บน Server (ต้องมี 2 บรรทัด)
+ล็อกอิน SSH ด้วยผู้ใช้ `itdeskservice` แล้วพิมพ์ `crontab -e` จากนั้นเพิ่ม 2 บรรทัดนี้ (ระวังอย่าเขียนทับบรรทัดเดิม):
 ```bash
-crontab -e
+* * * * * cd /home/itdeskservice-demo/htdocs/itdeskservice-demo.com && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /home/itdeskservice-demo/htdocs/itdeskservice-demo.com && php artisan queue:work database --queue=default --stop-when-empty --max-time=55 --tries=3 >> /dev/null 2>&1
 ```
+- บรรทัดที่ 1 **Scheduler:** รันงานตามตารางในข้อ 3.2
+- บรรทัดที่ 2 **Queue Worker:** ส่งอีเมลแจ้งเตือนที่อยู่ในคิว (`QUEUE_CONNECTION=database`) หากไม่มีบรรทัดนี้ อีเมลจะค้างอยู่ในตาราง `jobs` และไม่ถูกส่ง (`--stop-when-empty --max-time=55` ทำให้ worker จบเองทุกนาทีและใช้โค้ดใหม่หลัง `git pull` โดยไม่ต้อง restart)
+- ตรวจสอบด้วย `crontab -l | grep -v "^#"` ต้องเห็นครบ 2 บรรทัด และหน้า **สถานะระบบ** หมวด "งานอัตโนมัติ" ต้องเป็นสีเขียวทั้งหมด
 
-เพิ่มคำสั่งนี้ลงไปในบรรทัดใหม่:
-```bash
-* * * * * /usr/bin/php8.3 /home/itdeskservice-demo/htdocs/itdeskservice-demo.com/artisan schedule:run >> /dev/null 2>&1
-```
+> ⚠️ **ห้ามล้างคิวที่ค้างนานแล้วเปิด worker ทันที:** หาก `jobs` ค้างมานาน (เช่นแจ้งเตือน SLA เก่า) ให้ล้างก่อนด้วย `php artisan queue:clear database --queue=default --force` มิฉะนั้นผู้รับจะได้อีเมลเก่าจำนวนมากพร้อมกัน
 
-### 3.2 ตารางงานที่ระบบจะรันอัตโนมัติ (Automated Schedule Schedule)
+### 3.2 ตารางงานที่ระบบจะรันอัตโนมัติ (เวลาไทย Asia/Bangkok)
 
 | งานที่รัน (Command) | ความถี่ (Interval) | หน้าที่และความสำคัญ |
 | :--- | :---: | :--- |
-| `sla:check-warnings` | **ทุก 1 นาที** | ตรวจสอบเคสใกล้หมดเวลา SLA (Warning) และเคสเกินเวลา (Breached) เพื่อส่งการแจ้งเตือนแบบ Multi-channel ทันที |
-| `backup:clean` | **ทุกวัน (01:00 น.)** | ลบไฟล์สำรองข้อมูลที่เก่าเกินกำหนดตาม Retention Policy |
-| `backup:run --disable-notifications` | **ทุกวัน (02:00 น.)** | สำรองข้อมูลฐานข้อมูลและไฟล์แนบ บีบอัดเป็นไฟล์ ZIP |
+| `scheduler_heartbeat` | **ทุก 1 นาที** | บันทึกเวลาล่าสุดที่ Scheduler ทำงาน ให้หน้าสถานะระบบตรวจได้ |
+| `sla:check-warnings` | **ทุก 1 นาที** | ตรวจสอบเคสใกล้หมดเวลา SLA (Warning) และเคสเกินเวลา (Breached) แล้วส่งแจ้งเตือนผ่านคิว |
+| `audit:purge` | **ทุกวัน (00:00 น.)** | ลบ Audit Log ที่เก่าเกินกำหนด |
+| `backup:run --disable-notifications` | **ทุกวัน (00:00 น.)** | สำรองฐานข้อมูล ไฟล์แนบ และไฟล์โปรเจกต์ เป็นไฟล์ ZIP เข้ารหัส AES-256 |
+| `backup:clean --disable-notifications` | **ทุกวัน (00:30 น.)** | ลบไฟล์สำรองข้อมูลที่เก่าเกินกำหนดตาม Retention Policy |
+
+### 3.3 สิทธิ์โฟลเดอร์และผู้ใช้บน Server
+- PHP-FPM (เว็บ) ทำงานในชื่อ site user `itdeskservice-demo` ส่วน SSH/Cron ใช้ `itdeskservice` ซึ่งอยู่กลุ่ม `itdeskservice-demo` เดียวกัน
+- Disk `local` (`storage/app/private`) ตั้งค่าให้สร้างไฟล์ `0660` และโฟลเดอร์ `0770` (ใน `config/filesystems.php`) ทั้งสองผู้ใช้จึงอ่าน/เขียนไฟล์ของกันและกันได้
+- โฟลเดอร์ไฟล์แนบที่สร้างไว้ก่อนการแก้ไขนี้ต้องปรับสิทธิ์ด้วยมือ: `chmod 2770 storage/app/private/attachments storage/app/private/comments` (ดูผลได้ที่แถว "โฟลเดอร์ไฟล์แนบ" ในหน้าสถานะระบบ)
+- โฟลเดอร์ `storage` ควรเป็น `775` ไม่ใช่ `777` แต่เจ้าของคือ `itdeskservice-demo` ผู้ใช้ SSH `itdeskservice` จึงเปลี่ยนไม่ได้ ให้แก้ผ่าน CloudPanel → File Manager → `storage` → Permissions `775` (ไม่ติ๊ก Recursive)
 
 ---
 
@@ -129,12 +140,11 @@ cd /home/itdeskservice-demo/htdocs/itdeskservice-demo.com
 
 # 2. ป้องกัน Git Dubious Ownership และดึงโค้ดใหม่
 git config --global --add safe.directory /home/itdeskservice-demo/htdocs/itdeskservice-demo.com
-git pull origin main
+git pull
 
-# 3. อัปเดต Dependencies (กรณีมีการเปลี่ยนแปลง composer.json / package.json)
+# 3. อัปเดต Dependencies (เฉพาะเมื่อ composer.lock เปลี่ยน)
+#    ไม่ต้องรัน npm บน Server เพราะไฟล์ที่ build แล้วใน public/build ถูก commit มาด้วย
 composer install --no-dev --optimize-autoloader
-npm ci
-npm run build
 
 # 4. อัปเดตโครงสร้างฐานข้อมูล (ถ้ามี Migration ใหม่)
 php artisan migrate --force
@@ -150,26 +160,35 @@ php artisan view:cache
 
 ## 5. การสำรองข้อมูลและการกู้คืน (Backup & Disaster Recovery)
 
-### 5.1 ตำแหน่งจัดเก็บไฟล์สำรองข้อมูล
-ไฟล์ ZIP สำรองข้อมูลจะถูกสร้างและจัดเก็บไว้ที่:
+### 5.1 ตำแหน่งจัดเก็บและการเข้ารหัส
+ไฟล์ ZIP สำรองข้อมูลถูกสร้างไว้ที่ (โฟลเดอร์ตั้งชื่อตาม `APP_NAME`):
 ```text
-storage/app/ITDeskService-Backups/
+storage/app/private/ITDeskService/
 ```
-*(ผู้ดูแลระบบสามารถดาวน์โหลดไฟล์ ZIP นี้ได้โดยตรงผ่านหน้า Admin Dashboard บนเว็บไซต์)*
+- ไฟล์ถูกเข้ารหัส AES-256 ด้วย `BACKUP_ARCHIVE_PASSWORD` ใน `.env` (ตั้งเมื่อ 1 ธันวาคม 2026) **ต้องจดรหัสนี้เก็บไว้นอก Server** (Password Manager หรือซองปิดผนึก) หากไม่มีรหัสจะเปิดไฟล์ Backup ไม่ได้
+- รหัสต้องยาวอย่างน้อย 16 ตัว ห้ามมีช่องว่างและ `' " $ # \` ให้เพิ่มด้วยคำสั่งที่ไม่แสดงรหัสบนจอ:
+  ```bash
+  read -rsp "รหัส Backup: " P; echo; printf "BACKUP_ARCHIVE_PASSWORD='%s'\n" "$P" >> .env; unset P; php artisan config:clear
+  ```
+  > ⚠️ ห้ามแก้ `.env` แล้วปล่อยให้รูปแบบผิด (เช่นไม่มี `=`) เพราะ Laravel จะอ่าน `.env` ไม่ได้และเว็บจะล่มทั้งระบบ ให้ `cp .env .env.bak-$(date +%F)` ก่อนแก้ทุกครั้ง และลบไฟล์สำรองเมื่อใช้งานได้แล้ว
+- ผู้ดูแลระบบดาวน์โหลดไฟล์ ZIP ได้จากเมนู Backup บนเว็บ
 
-### 5.2 การกู้คืนฐานข้อมูลแบบแมนนวลผ่าน Terminal (Manual Restore)
-กรณีต้องการนำไฟล์ SQL จากตัว Backup มา Restore แนะนำให้ทำผ่าน Command Line เพื่อป้องกันปัญหา Web Timeout:
+### 5.2 สำเนานอก Server (Off-site Copy)
+- โน้ตบุ๊กผู้ดูแลระบบดึงไฟล์ Backup ล่าสุดทุกวันด้วย Task Scheduler `ITDeskService Backup Pull` (09:00 น. และทุกครั้งที่ล็อกอิน, ตามดึงย้อนหลังหากเครื่องปิด) ผ่าน `scp` ด้วย SSH Key เฉพาะ `~/.ssh/itdesk_backup`
+- สคริปต์ `%USERPROFILE%\ITDeskBackup\pull-backup.ps1` ตรวจขนาดไฟล์เทียบกับ Server, ดึงเฉพาะไฟล์ที่เข้ารหัสแล้ว, เก็บ 60 วัน และบันทึกผลใน `pull-backup.log`
+- ต้องต่อเครือข่ายบริษัทที่เข้าถึงพอร์ต 22 ของ Server ได้ และควรย้ายไปเครื่องที่เปิดตลอด (File Server/NAS) ในอนาคต
 
-```bash
-# 1. แตกไฟล์ ZIP
-unzip /path/to/backup.zip -d /tmp/itdesk_restore/
+### 5.3 การกู้คืน (Restore) และการทดสอบ
+แนะนำให้ทำผ่าน Command Line เพื่อป้องกัน Web Timeout และ**ทดสอบ Restore บนเครื่องอื่นทุก 3 เดือน**:
 
-# 2. นำเข้าฐานข้อมูล MySQL
-mysql -u itdeskservice_user -p itdeskservice_db < /tmp/itdesk_restore/db-dumps/mysql-itdeskservice_db.sql
+1. แตกไฟล์ด้วยรหัส Backup (`unzip` บน Linux เปิด AES-256 ไม่ได้ ให้ใช้ 7-Zip หรือ PHP `ZipArchive::setPassword()`)
+2. สร้างฐานข้อมูลเปล่า `utf8mb4` แล้วนำเข้า `db-dumps/mysql-itdeskservice.sql`
+3. คัดลอก `storage/app/private/attachments` และ `comments` กลับไปที่โปรเจกต์
+4. ตรวจจำนวนใบงาน/ผู้ใช้, เปิดไฟล์แนบ, ภาษาไทย และ `php artisan migrate:status` ต้องไม่มี Pending
+5. ลบฐานข้อมูลทดสอบและไฟล์ที่แตกออก (มี `.env` ของ Production)
 
-# 3. ล้างไฟล์ชั่วคราว
-rm -rf /tmp/itdesk_restore
-```
+ผลทดสอบครั้งแรก (1 ธันวาคม 2026): ไฟล์ `2026-12-01-16-59-35.zip` กู้คืนสำเร็จใน 202 วินาที ข้อมูลและไฟล์แนบครบ (สคริปต์ `%USERPROFILE%\ITDeskBackup
+estore-test.ps1`)
 
 ---
 
@@ -198,5 +217,13 @@ rm -rf /tmp/itdesk_restore
 - **สาเหตุ:** การตั้งค่า SMTP ในหน้า Settings ผิดพลาด หรือ Crontab ไม่ได้ทำงาน
 - **วิธีแก้:**
   1. เข้าหน้าเมนู **ตั้งค่าระบบ (Settings)** ในฐานะ Administrator แล้วกดปุ่ม **"ตรวจสอบการตั้งค่า (Test Connection)"** เพื่อส่งอีเมลทดสอบ
-  2. ตรวจสอบว่า Cron Job `php artisan sla:check-warnings` ถูกเพิ่มใน Crontab แล้วหรือไม่
-  3. ตรวจสอบประวัติ Error ในไฟล์ `storage/logs/laravel.log`
+  2. ตรวจสอบว่า Crontab มีครบทั้ง `schedule:run` และ `queue:work` (ข้อ 3.1) และหน้าสถานะระบบแถว "งานค้างในคิว" ต้องเป็น 0
+  3. ดูงานที่ส่งไม่สำเร็จด้วย `php artisan queue:failed` และประวัติ Error ในไฟล์ `storage/logs/laravel.log`
+
+### ปัญหาที่ 4: `ssh: connect to host ... port 22: Connection timed out`
+- **สาเหตุ:** เครื่องอยู่คนละเครือข่าย/VLAN กับ Server หรือ Firewall อนุญาตพอร์ต 22 เฉพาะบางเครือข่าย (เว็บพอร์ต 443 ยังเข้าได้ตามปกติ)
+- **วิธีแก้:** ต่อเครือข่ายเดียวกับที่ใช้ SSH ได้ หรือเพิ่มช่วง IP ของเครื่องใน CloudPanel → Admin Area → Security → Firewall (พอร์ต 22)
+
+### ปัญหาที่ 5: เปิดหรืออัปโหลดไฟล์แนบไม่ได้หลังรันคำสั่งผ่าน SSH
+- **สาเหตุ:** โฟลเดอร์ใน `storage/app/private` ถูกสร้างโดยผู้ใช้ SSH ด้วยสิทธิ์ `700` ทำให้ PHP-FPM เข้าไม่ได้
+- **วิธีแก้:** `chmod 2770 storage/app/private/attachments storage/app/private/comments` (ดูข้อ 3.3)

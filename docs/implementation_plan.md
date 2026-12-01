@@ -508,3 +508,10 @@
 - [x] ตั้ง `APP_URL=https://itdeskservice-demo.com` และ `SESSION_SECURE_COOKIE=true` บน Server และยืนยันว่า Cookie มี `secure` + `httponly`, http เปลี่ยนเส้นทางไป https และไม่มี Mixed Content
 - [ ] **แผนระยะยาว:** ย้ายไปใช้โดเมนย่อยของบริษัท (เช่น `itdesk.polymate.co.th`) พร้อมใบรับรองที่เชื่อถือได้ทั่วไป และต่ออายุใบรับรองก่อน 5 มีนาคม 2029
 
+## Phase 24: Go-Live Audit ระดับ MEDIUM & Operational Readiness (✅ ดำเนินการแล้วเสร็จ)
+- [x] **ความถูกต้องของข้อมูล:** ตรวจ CSAT 1–5 (M1), `TicketNumberService` ป้องกันเลขใบงาน/P-CAR ชนกัน (M6), LINE OA ใช้เลขรันเดียวกับเว็บ (M5)
+- [x] **ความเป็นส่วนตัวและความปลอดภัยของไฟล์:** หน้าใบงานส่งเฉพาะ `id/name/role` ของผู้ใช้ (M2), ไฟล์แนบย้ายไป Private Disk และเปิดผ่าน `TicketFileController` ที่ตรวจสิทธิ์ (M4)
+- [x] **ใช้งานได้บนเครือข่ายภายในโดยไม่พึ่งอินเทอร์เน็ต:** หน้าพิมพ์ P-CAR และ LIFF ใช้ CSS ที่ build เอง (M3), ถอด Tailwind v4 ที่ไม่ได้ใช้ (M8)
+- [x] **Backup & Disaster Recovery (M7):** เข้ารหัสไฟล์ Backup, ดึงสำเนาไปโน้ตบุ๊กผู้ดูแลทุกวัน, ทดสอบ Restore สำเร็จ (202 วินาที)
+- [x] **งานเบื้องหลังบน Server:** เพิ่ม Queue Worker ผ่าน Cron และล้างคิวเก่า, แก้สิทธิ์ disk `local` เป็น `0770/0660` และเพิ่มการตรวจโฟลเดอร์ไฟล์แนบในหน้าสถานะระบบ
+- [ ] **ต่อไป:** ปรับ `storage` เป็น `775` (S4), ทดสอบ Restore ซ้ำทุก 3 เดือน, ย้ายที่เก็บสำเนา Backup ไป File Server/NAS ที่เปิดตลอด, จำกัด Manager ให้จัดการเฉพาะทีมของตน (`managedTeams`)

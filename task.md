@@ -388,6 +388,24 @@
   - [x] `AppServiceProvider`: บังคับ `URL::forceScheme('https')` เมื่อ `APP_URL` เป็น https ป้องกัน Mixed Content และ Feature Test `HttpsProxyTest`
   - [x] ติดตั้ง SSL แบบ Self-signed (มี SAN, หมดอายุ 5 มีนาคม 2029) บน CloudPanel และกระจายผ่าน GPO "Default Domain Policy" → Trusted Root Certification Authorities ของ Domain `SKTHAI.LOCAL` (Let's Encrypt ใช้ไม่ได้เพราะโดเมนเป็น DNS ภายใน)
   - [x] ตั้งค่า `.env` บน Server: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://itdeskservice-demo.com`, `SESSION_SECURE_COOKIE=true` — ผ่าน 222/222 เทสต์ทั้งระบบ
+- [x] **Go-Live Audit ระดับ MEDIUM (M1–M8) และงานดูแล Server หลังเปิดใช้งานจริง (1 ธันวาคม 2026):**
+  - [x] **M1 – ตรวจคะแนน CSAT:** `rating` ต้องเป็นจำนวนเต็ม 1–5 (`feedback` ไม่เกิน 1,000 ตัวอักษร) ผู้แจ้งต้องให้คะแนนเมื่อกดรับงาน ส่วน Helpdesk กดรับแทนได้โดยไม่ต้องให้คะแนน
+  - [x] **M2 – ไม่ส่งข้อมูลติดต่อของเจ้าหน้าที่ไปหน้าใบงาน:** `tickets.show` โหลดผู้ใช้ที่เกี่ยวข้องเฉพาะ `id`, `name`, `role` และสำหรับผู้แจ้ง (Role `user`) แทนชื่อเจ้าหน้าที่ทุกคนด้วย "ทีมงานไอที" ตั้งแต่ฝั่ง Server (`TicketShowPrivacyTest`)
+  - [x] **M3 – เลิกใช้ Tailwind CDN:** หน้าพิมพ์ P-CAR Form 4 และหน้า LIFF ใช้ `resources/css/standalone.css` + `tailwind.standalone.config.js` ที่ build ด้วย Vite (โหลดหลัง `<style>` ของหน้าพิมพ์ ตำแหน่งทุกองค์ประกอบตรงกับเดิม) และเพิ่มฟอนต์สำรอง Tahoma / Leelawadee UI (`StandalonePageAssetsTest`)
+  - [x] **M4 – ไฟล์แนบเป็น Private:** รูปแนบใบงานและข้อความเก็บที่ disk `local` (`storage/app/private`) และเปิดผ่าน `TicketFileController` (`files.attachment`, `files.comment`, `files.ticket`) ที่ตรวจ `HelpdeskCase::isVisibleTo()` พร้อมคำสั่ง `attachments:make-private [--dry-run]` ย้ายไฟล์เดิม (บน Server ย้ายแล้ว 20 ไฟล์ + ไฟล์กำพร้า 3 ไฟล์) (`TicketFileAccessTest`)
+  - [x] **M5 – เปิดเคสผ่าน LINE ใช้เลขรันเดียวกับเว็บ** และบันทึกบริษัทของผู้แจ้ง
+  - [x] **M6 – เลขใบงาน/P-CAR ไม่ชนกัน:** `TicketNumberService` ออกเลข `IT-YYYYMM-XXXX` / `PCAR-YYYYMM-XXXX` และลองเลขถัดไปเมื่อ Unique Index ปฏิเสธ (สูงสุด 5 ครั้ง) แทนการตอบ 500 (`TicketNumberServiceTest`)
+  - [x] **M7 – Backup นอก Server และทดสอบ Restore:**
+    - [x] ตั้ง `BACKUP_ARCHIVE_PASSWORD` บน Server (ไฟล์ Backup เข้ารหัส AES-256 ตั้งแต่ `2026-12-01-16-59-35.zip`) และจดรหัสเก็บไว้นอก Server
+    - [x] โน้ตบุ๊กผู้ดูแลดึง Backup ทุกวันผ่าน Task Scheduler `ITDeskService Backup Pull` (`pull-backup.ps1`, SSH Key เฉพาะ, ตรวจขนาดไฟล์, เก็บ 60 วัน)
+    - [x] ทดสอบ Restore บนโน้ตบุ๊กสำเร็จใน 202 วินาที: ใบงาน 15, ผู้ใช้ 13, ไฟล์แนบที่อ้างถึง 20/20 ครบ, ภาษาไทยถูกต้อง, ไม่มี Migration ค้าง
+  - [x] **M8 – ถอด `@tailwindcss/vite` (Tailwind v4) ที่ไม่ได้ใช้:** เหลือ Tailwind 3.4.19 ชุดเดียว ไฟล์ build เหมือนเดิมทุกไบต์
+  - [x] **สิทธิ์ไฟล์แนบระหว่าง PHP-FPM กับ SSH/Cron:** disk `local` สร้างไฟล์ `0660` / โฟลเดอร์ `0770` (`config/filesystems.php`) และหน้าสถานะระบบเพิ่มแถว "โฟลเดอร์ไฟล์แนบ (attachments, comments)" บน Server แก้โฟลเดอร์เดิมด้วย `chmod 2770`
+  - [x] **Queue Worker บน Server:** พบอีเมลแจ้งเตือน SLA ค้างในคิว 142 งาน (16–20 ต.ค.) ที่ไม่เคยถูกส่ง ล้างคิวแล้วเพิ่ม Cron `queue:work --stop-when-empty --max-time=55 --tries=3` ทุกนาที (คู่กับ `schedule:run`)
+  - [x] อัปเดต `docs/deployment_guide.md`: Crontab 2 บรรทัด, ตารางงานตามเวลาจริง, สิทธิ์ผู้ใช้บน Server, การเข้ารหัส/สำเนานอก Server/ขั้นตอน Restore และปัญหาที่พบบ่อยใหม่
+  - [ ] **S4:** ปรับสิทธิ์โฟลเดอร์ `storage` จาก `777` เป็น `775` ผ่าน CloudPanel File Manager (ผู้ใช้ SSH เปลี่ยนเองไม่ได้)
+  - [ ] เปลี่ยน `BACKUP_ARCHIVE_PASSWORD` เป็นรหัสที่ยาวอย่างน้อย 16 ตัว และลบ Backup เก่าที่ไม่ได้เข้ารหัสบน Server
+
 ---
 
 ## 📌 รายการรอพิจารณาและเปิด Issue (Pending Issues & Proposals)

@@ -369,7 +369,7 @@ erDiagram
 | | `priority` | `VARCHAR(20)` | Not Null | ความเร่งด่วน: `low`, `medium`, `high`, `urgent` |
 | | `status` | `VARCHAR(50)` | Not Null | สถานะ: `pending`, `assigned`, `analyzing`, `in_progress`, `resolved`, `closed`, `cancelled` |
 | | `escalated_to_team` | `VARCHAR(255)` | Nullable | ทีมช่างเฉพาะทาง Tier 2 ที่ได้รับมอบหมาย |
-| | `attachment_path` | `VARCHAR(255)` | Nullable | พาธไฟล์ภาพหลักฐานเริ่มต้นตอนเปิดเคส |
+| | `attachment_path` | `VARCHAR(255)` | Nullable | พาธไฟล์ภาพหลักฐานเริ่มต้นตอนเปิดเคส (สัมพัทธ์กับ disk `local` = `storage/app/private`, เปิดผ่าน Route `files.ticket`) |
 | **ข้อมูลผู้แจ้ง** | `requester_name` | `VARCHAR(255)` | Not Null | ชื่อผู้แจ้งซ่อม (เฉพาะ Role `user` ที่เปิดได้) |
 | | `requester_email` | `VARCHAR(255)` | Not Null | อีเมลติดต่อผู้แจ้ง |
 | | `requester_phone` | `VARCHAR(50)` | Not Null | เบอร์โทรศัพท์ติดต่อ (บังคับกรอก) |
@@ -421,7 +421,7 @@ erDiagram
 | `helpdesk_case_id` | `BIGINT UNSIGNED` | **FK**, Not Null | รหัสใบงาน (`HELPDESK_CASES.id`) |
 | `user_id` | `BIGINT UNSIGNED` | **FK**, Not Null | ผู้ส่งข้อความ (`USERS.id`) |
 | `message` | `LONGTEXT` | Not Null | เนื้อหาข้อความพูดคุย หรือข้อความแจ้งเตือนจากระบบ |
-| `attachment_path` | `VARCHAR(255)` | Nullable | ไฟล์ภาพหรือเอกสารแนบในข้อความ |
+| `attachment_path` | `VARCHAR(255)` | Nullable | ไฟล์ภาพหรือเอกสารแนบในข้อความ (`comments/...` บน disk `local`, เปิดผ่าน `files.comment`, Model ส่ง `attachment_url` แทนพาธจริง) |
 | `created_at` | `TIMESTAMP` | Nullable | วันเวลาที่ส่งข้อความ (รองรับ Auto-refresh บนหน้าจอ) |
 | `updated_at` | `TIMESTAMP` | Nullable | วันเวลาที่แก้ไขข้อความ |
 
@@ -451,7 +451,7 @@ erDiagram
 | `id` | `BIGINT UNSIGNED` | **PK** | รหัสประจำตัวไฟล์แนบ |
 | `attachable_type` | `VARCHAR(255)` | Not Null | ชื่อ Model ที่ผูกไฟล์ (เช่น `App\Models\HelpdeskCase`) |
 | `attachable_id` | `BIGINT UNSIGNED` | Not Null | รหัสไอดีของ Model ที่ผูก |
-| `file_path` | `VARCHAR(255)` | Not Null | พาธไฟล์ใน Storage |
+| `file_path` | `VARCHAR(255)` | Not Null | พาธไฟล์ใน Storage (`attachments/...` บน disk `local`) ถูกซ่อนจาก JSON และส่ง `url` (`files.attachment`) แทน |
 | `file_name` | `VARCHAR(255)` | Not Null | ชื่อไฟล์ต้นฉบับ |
 | `file_type` | `VARCHAR(100)` | Not Null | MIME Type ของไฟล์ (เช่น `image/png`, `image/jpeg`) |
 | `file_size` | `INT` | Not Null | ขนาดของไฟล์ในหน่วย Bytes (จำกัดไม่เกิน 5MB) |
@@ -566,3 +566,6 @@ erDiagram
 24. **การควบคุมสิทธิ์การลบบัญชีผู้ใช้ (Smart Delete):** หากผู้ใช้ยังไม่มีประวัติผูกกับใบงาน ระบบจะทำการลบถาวร (Hard Delete) เพื่อลดขยะในระบบ แต่หากมีประวัติเคสหรือล็อกผูกอยู่แล้ว ระบบจะระงับการใช้งาน (`is_active = 0`) แทน เพื่อรักษาความสมบูรณ์ของความสัมพันธ์ในฐานข้อมูล (Data Integrity)
 25. **การตรวจสิทธิ์ราย Action และสถานะใบงาน (Action-level Authorization):** การเปลี่ยนแปลงฟิลด์ใน `HELPDESK_CASES` ผ่าน `updateStatus`/`assign` ต้องผ่านการตรวจ Role/ทีมที่รับผิดชอบ (`escalated_to_team` เทียบกับ `TEAM_USER`) และสถานะปัจจุบันของใบงานเสมอ เช่น `resolved_at` บันทึกได้เฉพาะจากสถานะ `in_progress`, `closed_at` จาก `accept_resolution` ได้เฉพาะเมื่อ `resolved` และ `pcar_closed_at` ได้เฉพาะเมื่อ `preventive_measure = 'pending_review'` โดย Manager ส่วน `TICKET_COMMENTS` ที่สร้างโดย Role `user` ต้องเป็นใบงานที่ตนเป็นผู้แจ้งและยังไม่ปิด/ยกเลิก
 26. **การตรวจสถานะระบบแบบอ่านอย่างเดียว (System Status):** หน้าสถานะระบบอ่านข้อมูลจากตาราง `MIGRATIONS`, `AUDIT_LOGS`, `SETTINGS` (`audit_log_retention_years`), `JOBS` และ `FAILED_JOBS` เพื่อแสดงผลเท่านั้น ห้ามเขียนหรือแก้ไขข้อมูลใดๆ
+27. **การออกเลขใบงานและ P-CAR แบบกันชน (Race-safe Numbering):** `ticket_no` และ `pcar_no` มี Unique Index และออกเลขผ่าน `TicketNumberService` เท่านั้น (ทั้งเว็บและ LINE OA) หากเลขชนจากคำขอพร้อมกัน ระบบลองเลขถัดไปอัตโนมัติสูงสุด 5 ครั้ง
+28. **ไฟล์แนบเป็นข้อมูลส่วนตัว (Private Attachments):** ไฟล์ในคอลัมน์ `attachment_path` / `file_path` อยู่บน disk `local` (`storage/app/private`) และเปิดได้เฉพาะผู้ที่ดูใบงานนั้นได้ (`HelpdeskCase::isVisibleTo()`) ไฟล์เดิมบน disk `public` ยังเปิดได้ผ่าน Fallback จนกว่าจะย้ายด้วย `attachments:make-private`
+29. **การตรวจคะแนน CSAT:** `rating` ต้องเป็นจำนวนเต็ม 1–5 และบังคับเมื่อผู้แจ้งกดรับงานเอง ส่วน Helpdesk ที่กดรับแทนไม่ต้องให้คะแนน (`rating` เป็น NULL ได้)

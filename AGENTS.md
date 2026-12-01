@@ -30,11 +30,10 @@
 
 6. **Documentation Update Rules:**
    - หากผู้ใช้พิมพ์คำว่า "อัพเดทเอกสาร" หรือ "update เอกสาร" ให้ดำเนินการตามขั้นตอนต่อไปนี้เสมอ:
-     1. สอบถามและขอให้ผู้ใช้งานตรวจสอบแท็บ "Problems" ใน VS Code ว่ามี Error หรือ Warning ค้างอยู่หรือไม่ (หากมีให้ผู้ใช้ส่งข้อความหรือแคปหน้าจอมาให้) เพื่อทำการแก้ไขโค้ดและเคลียร์ Problems ให้เป็น 0 ก่อนเป็นลำดับแรกเสมอ
-     2. ตรวจสอบและอัปเดตเอกสารทั้ง 6 ไฟล์ต่อไปนี้ให้เป็นปัจจุบัน (ภาษาไทย): `docs/er_diagram.md`, `docs/glossary.md`, `docs/implementation_plan.md`, `task.md`, `CONTEXT.md`, และ `AGENTS.md`
-     3. รันคำสั่ง `npm run build` (หากมีการแก้ไขไฟล์ CSS, JS หรือ Blade)
-     4. ทำการ Commit และ Push โค้ดทั้งหมดขึ้น Github
-     5. แจ้งเตือนให้ผู้ใช้งานล็อกอินเข้า SSH ของ CloudPanel แล้วพิมพ์คำสั่ง `git config --global --add safe.directory /home/itdeskservice-demo/htdocs/itdeskservice-demo.com` แล้วต่อด้วย `git pull` เพื่ออัปเดตเซิร์ฟเวอร์
+     1. ตรวจสอบและอัปเดตเอกสารทั้ง 6 ไฟล์ต่อไปนี้ให้เป็นปัจจุบัน (ภาษาไทย): `docs/er_diagram.md`, `docs/glossary.md`, `docs/implementation_plan.md`, `task.md`, `CONTEXT.md`, และ `AGENTS.md`
+     2. รันคำสั่ง `npm run build` (หากมีการแก้ไขไฟล์ CSS, JS หรือ Blade)
+     3. ทำการ Commit และ Push โค้ดทั้งหมดขึ้น Github
+     4. แจ้งเตือนให้ผู้ใช้งานล็อกอินเข้า SSH ของ CloudPanel แล้วพิมพ์คำสั่ง `git config --global --add safe.directory /home/itdeskservice-demo/htdocs/itdeskservice-demo.com` แล้วต่อด้วย `git pull` เพื่ออัปเดตเซิร์ฟเวอร์
 
 7. **Specific Workflow Constraints:**
    - **Ticket Creation (เปิดเคส):**
@@ -98,6 +97,12 @@
      - **HTTPS & Trusted Proxies:** `bootstrap/app.php` เชื่อเฉพาะ Proxy ภายในเครื่อง (`127.0.0.1`, `::1`) สำหรับ X-Forwarded-For/Port/Proto เท่านั้น **ห้ามเชื่อ X-Forwarded-Host และห้ามใช้ `*`** และเมื่อ `APP_URL` เป็น https ระบบบังคับลิงก์เป็น https หลังเปลี่ยน `APP_URL` หรือโลโก้ให้รัน `php artisan cache:forget system_branding`
      - **System Status Page:** หน้า `/system-status` (Administrator เท่านั้น) ต้องตรวจแบบอ่านอย่างเดียว ห้ามแก้ไขข้อมูลหรือไฟล์ใดๆ หากเพิ่มโครงสร้างพื้นฐานใหม่ (เช่น Queue, Disk, Integration) ให้เพิ่มการตรวจใน `SystemStatusService`
      - **Dependency Updates:** อัปเดตแบบ Patch เท่านั้นหากไม่ได้รับอนุญาต (`composer update ... --with symfony/*:~7.4.0 --minimal-changes`, `npm audit fix` ห้ามใช้ `--force`) และเมื่อ `composer.lock` เปลี่ยน ต้องรัน `composer install --no-dev --optimize-autoloader` บน Server หลัง `git pull`
+     - **Private Attachments:** ไฟล์แนบใหม่ทั้งหมดต้องบันทึกผ่าน `TicketFileService::store()` ลง disk `local` และส่งให้หน้าเว็บผ่าน `url` / `attachment_url` (Route `files.*` ใน `TicketFileController` ที่ตรวจ `isVisibleTo`) **ห้ามสร้างลิงก์ `/storage/...` หรือ `Storage::url()` ให้ไฟล์แนบใบงาน** ยกเว้นโลโก้/Branding ที่เป็นข้อมูลสาธารณะ
+     - **Storage Permissions:** disk `local` ต้องคง `permissions` เป็น `0660` (file) / `0770` (dir) ใน `config/filesystems.php` เพราะเว็บ (`itdeskservice-demo`) และ Cron/SSH (`itdeskservice`) เป็นคนละผู้ใช้ในกลุ่มเดียวกัน ห้ามกลับไปใช้ค่าเริ่มต้น `0700/0600`
+     - **Ticket & PCAR Numbering:** ออกเลข `ticket_no` / `pcar_no` ผ่าน `TicketNumberService` เท่านั้น (ทั้งเว็บ, LINE OA และช่องทางใหม่) ห้ามนับ `max()+1` เองในที่อื่น
+     - **Staff Data in Ticket Props:** เมื่อโหลดผู้ใช้ที่เกี่ยวข้องกับใบงานไปหน้าเว็บ ให้เลือกเฉพาะ `TicketController::PUBLIC_USER_COLUMNS` (`id`, `name`, `role`) และใช้ `maskStaffIdentities()` สำหรับผู้แจ้ง ห้ามส่งอีเมล/เบอร์โทร/LINE ของเจ้าหน้าที่
+     - **Standalone Pages:** หน้า Blade ที่ไม่ได้อยู่ใน Inertia (หน้าพิมพ์ P-CAR, LIFF) ต้องใช้ `@vite('resources/css/standalone.css')` ห้ามโหลด CSS/JS จาก CDN เพราะ Server อยู่บนเครือข่ายภายใน
+     - **Server Operations:** Crontab บน Server ต้องมีครบ 2 บรรทัด (`schedule:run` และ `queue:work database --queue=default --stop-when-empty --max-time=55 --tries=3`) ทุกการแก้ `.env` บน Server ต้อง `cp .env .env.bak-$(date +%F)` ก่อน และรัน `php artisan config:clear` ตรวจว่าไฟล์อ่านได้ทันที (หาก `.env` ผิดรูปแบบเว็บจะล่มทั้งระบบ) ไฟล์ Backup ต้องเข้ารหัสด้วย `BACKUP_ARCHIVE_PASSWORD` เสมอ รายละเอียดอยู่ใน `docs/deployment_guide.md`
    - **5 Core Roles (ITIL 4 Standard Clean Architecture) & Dynamic Teams:**
      - โครงสร้างบทบาทของระบบถูกปรับให้เป็น 5 บทบาทหลักตามมาตรฐานสากล:
        1. `administrator`: System Administrator ผู้ดูแลระบบสูงสุด

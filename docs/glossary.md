@@ -141,4 +141,11 @@
 - **Self-signed Certificate & GPO Distribution:** ใบรับรอง SSL ที่ออกเองสำหรับโดเมนภายใน (ต้องมี SAN ตามที่ Chrome/Edge กำหนด) แล้วกระจายให้เครื่องใน Domain ผ่าน Group Policy (Trusted Root Certification Authorities) แทน Let's Encrypt ที่ใช้กับโดเมนภายในไม่ได้
 - **Secure Cookie (`SESSION_SECURE_COOKIE`):** การตั้งให้ Cookie ของ Session ถูกส่งผ่าน https เท่านั้น ป้องกันการดักจับ Session ในเครือข่าย
 - **LIFF ID Token Verification:** การยืนยันตัวตนผู้ใช้ LINE ตอนผูกบัญชีโดยส่ง ID Token ไปตรวจกับ LINE (`api.line.me/oauth2/v2.1/verify`) ด้วย `LINE_LOGIN_CHANNEL_ID` แทนการเชื่อ userId ที่หน้าเว็บส่งมา
+- **Private Disk & `TicketFileController` (ไฟล์แนบแบบส่วนตัว):** ไฟล์แนบเก็บที่ disk `local` (`storage/app/private`) ไม่มีลิงก์ `/storage/...` สาธารณะ ระบบส่งไฟล์ผ่าน Route `files.attachment` / `files.comment` / `files.ticket` หลังตรวจว่าผู้เรียกดูใบงานนั้นได้ ส่วนไฟล์เก่าบน disk `public` ย้ายด้วย `php artisan attachments:make-private`
+- **`TicketNumberService` (ตัวออกเลขใบงานกันชน):** บริการออกเลข `IT-YYYYMM-XXXX` และ `PCAR-YYYYMM-XXXX` ที่ลองเลขถัดไปอัตโนมัติ (สูงสุด 5 ครั้ง) เมื่อมีคำขอพร้อมกันจนเลขซ้ำ ใช้ร่วมกันทั้งหน้าเว็บและ LINE OA
+- **Standalone CSS (`standalone.css`):** ไฟล์ CSS ของหน้าพิมพ์ P-CAR และหน้า LIFF ที่ build ด้วย Vite จาก `tailwind.standalone.config.js` แทนการโหลด Tailwind จาก CDN
+- **Backup Archive Password (รหัสเข้ารหัส Backup):** ค่า `BACKUP_ARCHIVE_PASSWORD` ที่ใช้เข้ารหัสไฟล์ ZIP แบบ AES-256 ต้องจดเก็บไว้นอก Server เพราะถ้าไม่มีรหัสจะกู้คืนข้อมูลไม่ได้ และห้ามมี `' " $ # \` หรือช่องว่าง
+- **Off-site Backup Pull (การดึงสำเนา Backup ออกนอก Server):** การให้เครื่องภายนอก (ปัจจุบันคือโน้ตบุ๊กผู้ดูแล) ดึงไฟล์ Backup ผ่าน `scp` ทุกวัน แทนการให้ Server ส่งออกไป เพื่อไม่ให้ผู้บุกรุก Server ลบสำเนาภายนอกได้
+- **Restore Test (การทดสอบกู้คืน):** การนำไฟล์ Backup จริงไปกู้คืนบนเครื่องอื่นเพื่อยืนยันว่าแตกไฟล์ได้ ข้อมูลและไฟล์แนบครบ ควรทำทุก 3 เดือน
+- **Group-shared Permissions (`0770` / `0660`):** สิทธิ์ที่ให้เจ้าของและผู้ใช้ในกลุ่มเดียวกันอ่านเขียนได้ ใช้กับ disk `local` เพราะเว็บ (`itdeskservice-demo`) และ Cron/SSH (`itdeskservice`) เป็นคนละผู้ใช้แต่อยู่กลุ่มเดียวกัน
 - **Config Cache Safety (ห้ามใช้ `env()` นอกไฟล์ config):** หลังรัน `php artisan config:cache` ฟังก์ชัน `env()` จะคืนค่า null ทุกค่าที่เรียกนอกไฟล์ config จึงต้องอ่านค่าผ่าน `config()` เท่านั้น
