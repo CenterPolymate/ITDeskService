@@ -368,6 +368,26 @@
   - [x] เพิ่มปุ่มสีส้มอำพัน `รีเซ็ตรหัสผ่าน` ในคอลัมน์จัดการของ Desktop Table และ Mobile Cards ให้เป็นมาตรฐานเดียวกันกับหน้าผู้ใช้ทั่วไป (`NormalUsers/Index.jsx`)
   - [x] เชื่อมต่อกับ Route `users.force_reset_password` และ Controller `UserManagementController@forceResetPassword` พร้อมกล่องยืนยันก่อนส่งและ `preserveScroll: true`
   - [x] เพิ่ม Feature Tests ใน `UserManagementTest.php` ครอบคลุมสิทธิ์ Administrator และ Manager พร้อมทดสอบป้องกัน Role `user` ทั่วไป ผ่าน 100% (165/165 เทสต์ทั้งระบบ)
+- [x] **ตรวจสอบความพร้อมก่อนขึ้นระบบจริง (Go-Live Audit) และปิดช่องโหว่ความปลอดภัย (1 ธันวาคม 2026):**
+  - [x] **C1 – ตรวจสิทธิ์และสถานะทุก Action ของ `TicketController@updateStatus`:** เพิ่มเมธอด `authorizeStatusAction()`, `canWorkOnTicket()` และ `belongsToAssignedTeam()` (รวมตรรกะตรวจทีมที่เคยซ้ำ 2 จุดเหลือจุดเดียว) — ไม่มีสิทธิ์ตอบ 403, สถานะไม่ถูกต้อง Redirect พร้อมข้อความไทย: `resolve` ได้เฉพาะ `in_progress`, `accept_resolution` ได้เฉพาะผู้แจ้ง/Helpdesk เมื่อ `resolved`, `close` (Manager Review) ได้เฉพาะ Manager เมื่อปิดใบงานแล้ว, `preventive_action` เฉพาะช่าง Tier 2 ของทีม, `close_preventive_measure` เฉพาะ Manager เมื่อ `pending_review`
+  - [x] **C2 – จำกัดสิทธิ์ `TicketController@assign` (Triage):** เฉพาะ Helpdesk, Manager และ Administrator (ผู้ใช้ทั่วไปได้ 403) และบล็อกใบงานที่ถูกยกเลิกแล้ว
+  - [x] **C3 – บัญชีที่ถูกระงับเข้าสู่ระบบไม่ได้:** `LoginRequest` ใช้ `Auth::attemptWhen` (แจ้ง "บัญชีถูกระงับ" เฉพาะเมื่อรหัสผ่านถูก), เพิ่ม Middleware `EnsureUserIsActive` ตัด Session ที่ค้างอยู่ทันที (ยกเว้นโหมด Impersonation), เพิ่ม Cast `is_active => boolean` และเมธอด `User::isSuspended()`
+  - [x] **H1 – จำกัดสิทธิ์ Manager ในหน้าจัดการทีม IT:** Manager ปรับได้เฉพาะบทบาท (`user`, `helpdesk`, `technician` และ legacy `team_*`) ห้ามแตะบัญชี Administrator/Manager, ห้ามแก้อีเมล/รหัสผ่าน/ชื่อ/สถานะบัญชี, การสร้างและลบบัญชี IT สงวนให้ Administrator — ปรับ `Users/Index.jsx` (ปุ่ม "ปรับบทบาท", ซ่อนปุ่มเพิ่ม/ลบ, จองพื้นที่ปุ่มให้ตรงแนว) และ `Users/Edit.jsx` (ล็อกฟิลด์ที่ไม่มีสิทธิ์)
+  - [x] **H2 – ลบ/ระงับผู้ใช้ทั่วไปได้เฉพาะ Administrator:** `NormalUserController@destroy` และซ่อนปุ่มลบใน `NormalUsers/Index.jsx` (ปรับเทสต์เดิมที่อนุญาต Helpdesk ลบให้ตรงตามกฎ)
+  - [x] **H3 – จำกัดการส่งข้อความในใบงาน:** ผู้ใช้ทั่วไปส่งข้อความได้เฉพาะใบงานของตนเอง และปิดการส่งข้อความเมื่อใบงานปิดหรือยกเลิกแล้ว
+  - [x] **H4 – ความปลอดภัย LINE OA:** หน้าผูกบัญชี (LIFF) ส่ง ID Token ไปตรวจกับ LINE (`api.line.me/oauth2/v2.1/verify`) แทนการเชื่อ `line_user_id` จากหน้าเว็บ, จำกัด 5 ครั้ง/นาที, บล็อกบัญชีที่ถูกระงับ, ย้ายการผูกบัญชีเดิมแทนการเกิด Error 500 และคำสั่ง "เช็คสถานะ" ต้องผูกบัญชีก่อน (ผู้ใช้ทั่วไปเห็นเฉพาะเคสของตนเอง)
+  - [x] **H5 – รองรับ `config:cache`:** ย้ายค่า LINE ไปที่ `config/services.php` (`services.line.*`) และเลิกเรียก `env()` นอกไฟล์ config (รวมถึง `AppServiceProvider`) เพิ่มตัวแปร `LINE_LIFF_ID` และ `LINE_LOGIN_CHANNEL_ID` ใน `.env.example`
+  - [x] **H6 – อัปเดต Dependencies ที่มีช่องโหว่:** Laravel 13.31 → 13.44.1, league/commonmark 2.10.10, Symfony คงอยู่สาย 7.4.x (`composer audit` = 0) และ `npm audit fix` แบบไม่ใช้ `--force` (vite 8.4.0, concurrently 10.0.7 → `npm audit` = 0)
+  - [x] เพิ่ม Feature Tests: `TicketAuthorizationTest`, `InactiveUserAccessTest`, `ManagerUserAuthorizationTest`, `TicketCommentAuthorizationTest`, `LineAccountLinkTest`
+- [x] **หน้าสถานะระบบ (System Status) สำหรับ Administrator:**
+  - [x] สร้าง `SystemStatusService` + `SystemStatusController` + `SystemStatus/Index.jsx` (Route `system_status.index`) ตรวจแบบอ่านอย่างเดียว 6 หมวด: โปรแกรม, ค่าความปลอดภัย, ฐานข้อมูล, Backup, งานอัตโนมัติ (Cron Heartbeat / Queue ค้าง / Failed Jobs) และพื้นที่และไฟล์ (Disk, สิทธิ์ 777, storage:link, ขนาด Log)
+  - [x] แต่ละแถวมีป้าย ปกติ / ควรตรวจ / ผิดปกติ / ข้อมูล พร้อมคำแนะนำวิธีแก้ และกล่องสรุปปัญหาด้านบน ปุ่ม "ตรวจใหม่" (Partial Reload)
+  - [x] เพิ่มเมนู "สถานะระบบ (Status)" ในกลุ่ม System ของ Navbar ทั้งเดสก์ท็อปและมือถือ และ Feature Test `SystemStatusTest`
+- [x] **เปิดใช้งาน HTTPS บน Server จริง:**
+  - [x] `bootstrap/app.php`: `trustProxies` เฉพาะ Loopback (`127.0.0.1`, `::1`) สำหรับ X-Forwarded-For/Port/Proto (ไม่เชื่อ X-Forwarded-Host เพื่อป้องกัน Host Header Injection ในลิงก์รีเซ็ตรหัสผ่าน)
+  - [x] `AppServiceProvider`: บังคับ `URL::forceScheme('https')` เมื่อ `APP_URL` เป็น https ป้องกัน Mixed Content และ Feature Test `HttpsProxyTest`
+  - [x] ติดตั้ง SSL แบบ Self-signed (มี SAN, หมดอายุ 5 มีนาคม 2029) บน CloudPanel และกระจายผ่าน GPO "Default Domain Policy" → Trusted Root Certification Authorities ของ Domain `SKTHAI.LOCAL` (Let's Encrypt ใช้ไม่ได้เพราะโดเมนเป็น DNS ภายใน)
+  - [x] ตั้งค่า `.env` บน Server: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://itdeskservice-demo.com`, `SESSION_SECURE_COOKIE=true` — ผ่าน 222/222 เทสต์ทั้งระบบ
 ---
 
 ## 📌 รายการรอพิจารณาและเปิด Issue (Pending Issues & Proposals)
@@ -398,13 +418,14 @@
     - **Tier 3 Manager:** สามารถลดบทบาทกลับเป็น `user` ได้เฉพาะกับ Helpdesk และช่างเทคนิคที่สังกัดอยู่ในทีมที่ตนเองกำกับดูแลเท่านั้น
     - เมื่อลดบทบาท ให้ปลดสมาชิกออกจากทีม (`team_user`) อัตโนมัติ พร้อมส่งอีเมลแจ้งเตือนและบันทึก `AuditLog` (Action: `DEMOTE`)
 - **สิ่งที่ต้องดำเนินการในขั้นตอนถัดไป (Implementation Checklist):**
-  - [ ] ปรับแก้ `NormalUserController@destroy`: จำกัดสิทธิ์ลบ/ระงับบัญชีผู้ใช้ทั่วไปให้เฉพาะ Administrator เท่านั้น (Helpdesk และ Manager ถูกปฏิเสธด้วย 403)
-  - [ ] ซ่อนปุ่มลบใน `NormalUsers/Index.jsx` หากผู้ใช้งานไม่ใช่ Administrator
+  - [x] ปรับแก้ `NormalUserController@destroy`: จำกัดสิทธิ์ลบ/ระงับบัญชีผู้ใช้ทั่วไปให้เฉพาะ Administrator เท่านั้น (Helpdesk และ Manager ถูกปฏิเสธด้วย 403) — ทำใน Go-Live Audit (H2)
+  - [x] ซ่อนปุ่มลบใน `NormalUsers/Index.jsx` หากผู้ใช้งานไม่ใช่ Administrator — ทำใน Go-Live Audit (H2)
   - [ ] สร้าง Route และ Controller Method สำหรับ Promote (`POST /normal_users/{user}/promote`)
   - [ ] สร้าง Route และ Controller Method สำหรับ Demote (`POST /users/{user}/demote`)
   - [ ] สร้าง Notification สำหรับส่งอีเมลแจ้งการเลื่อนขั้น/ลดบทบาท
   - [ ] สร้าง Modal UI สำหรับ Promote บน `NormalUsers/Index.jsx` (เลือก Role และทีมที่ Manager ดูแล)
-  - [ ] ปรับปรุงสิทธิ์ใน `UserManagementController` (จำกัดการ create/edit/destroy เฉพาะ Administrator)
+  - [x] ปรับปรุงสิทธิ์ใน `UserManagementController` (จำกัดการ create/destroy เฉพาะ Administrator; Manager แก้ไขได้เฉพาะบทบาทของ Helpdesk/ช่าง ห้ามแตะบัญชี Administrator/Manager) — ทำใน Go-Live Audit (H1)
+  - [ ] จำกัดให้ Manager ปรับบทบาทได้เฉพาะพนักงานในทีมที่ตนกำกับดูแล (`managedTeams`) และบล็อกการเลื่อนขั้นเมื่อมีเคสค้าง (ยังไม่ทำ — ปัจจุบัน Manager ปรับบทบาท Helpdesk/ช่างได้ทุกคน)
   - [ ] สร้าง Feature Tests ครอบคลุม Promote, Demote, สิทธิ์ของ Tier 3 / Helpdesk / Admin และการบล็อกผู้ใช้ที่มีเคสค้าง
 
 ### [x] Issue #2: ปุ่ม Action สำหรับการส่งลิงก์รีเซ็ตรหัสผ่าน ควรอยู่ที่ไหน (ดำเนินการเรียบร้อยแล้ว)

@@ -485,3 +485,26 @@
   - [ ] จัดระเบียบการเชื่อมโยงสถานะ Task 2 (PCAR) ให้สอดคล้องกับเลขที่ `#PCAR-xxxx` ในคอลัมน์ Ticket No
   - [ ] ปรับปรุงการแสดงผลสถานะหลักและผลลัพธ์ SLA ให้กระชับ สม่ำเสมอ และอ่านง่าย
 
+## Phase 22: Go-Live Security Audit & Hardening (✅ ดำเนินการแล้วเสร็จ)
+- [x] **ตรวจสอบความพร้อมก่อนขึ้นระบบจริงแบบอ่านอย่างเดียว (Read-only Audit):** ครอบคลุม Source Code, Routes, Database, Frontend Build, Dependencies และค่าคอนฟิกบน Server จริง พร้อมพิสูจน์ช่องโหว่ด้วยเทสต์ชั่วคราวบน SQLite in-memory ก่อนแก้ไข
+- [x] **ปิดช่องโหว่ระดับ Critical:**
+  - [x] C1: ตรวจสิทธิ์ (Role/ทีม) และสถานะใบงานทุก Action ใน `TicketController@updateStatus` ผ่าน `authorizeStatusAction()`
+  - [x] C2: จำกัด Triage (`assign`) ให้ Helpdesk, Manager และ Administrator
+  - [x] C3: บล็อกการเข้าสู่ระบบของบัญชีที่ถูกระงับ และตัด Session ที่ค้างอยู่ผ่าน Middleware `EnsureUserIsActive`
+- [x] **ปิดช่องโหว่ระดับ High:**
+  - [x] H1: Manager ปรับได้เฉพาะบทบาทของ Helpdesk/ช่าง (ห้ามแตะ Administrator/Manager, ห้ามแก้ข้อมูลบัญชี) การสร้าง/ลบบัญชี IT สงวนให้ Administrator
+  - [x] H2: การลบ/ระงับผู้ใช้ทั่วไปสงวนให้ Administrator
+  - [x] H3: ผู้ใช้ทั่วไปส่งข้อความได้เฉพาะใบงานของตนเอง และปิดการส่งข้อความในใบงานที่ปิด/ยกเลิกแล้ว
+  - [x] H4: ผูกบัญชี LINE ด้วยการตรวจ LIFF ID Token กับ LINE, Rate Limit 5 ครั้ง/นาที และจำกัดคำสั่ง "เช็คสถานะ"
+  - [x] H5: เลิกใช้ `env()` นอกไฟล์ config (ค่า LINE อยู่ที่ `services.line.*`) เพื่อรองรับ `config:cache`
+  - [x] H6: อัปเดต Laravel 13.44.1, league/commonmark และ Symfony 7.4.x patches และแก้ช่องโหว่ npm (`composer audit` / `npm audit` = 0)
+- [x] **งานฝั่ง Server (CloudPanel):** ตั้ง `APP_ENV=production`, `APP_DEBUG=false`, รหัสเข้ารหัส Backup และติดตามรายการที่ต้องแก้ ได้แก่ Path ของ Cron, Queue Worker, สิทธิ์โฟลเดอร์ `storage` (777) และการยืนยันไฟล์ Backup
+- [ ] **ข้อจำกัดที่เหลือ:** LINE OA (Webhook/LIFF) ใช้งานไม่ได้จนกว่าจะเปิดระบบสู่อินเทอร์เน็ตด้วยโดเมนจริงของบริษัท และ Manager ยังปรับบทบาทได้ทุกคน (ยังไม่จำกัดตาม `managedTeams`)
+
+## Phase 23: System Status Page & HTTPS Enablement (✅ ดำเนินการแล้วเสร็จ)
+- [x] **หน้าสถานะระบบ (System Status) สำหรับ Administrator:** `SystemStatusService` ตรวจแบบอ่านอย่างเดียว 6 หมวด (โปรแกรม, ค่าความปลอดภัย, ฐานข้อมูล, Backup, งานอัตโนมัติ, พื้นที่และไฟล์) พร้อมระดับสถานะ ปกติ / ควรตรวจ / ผิดปกติ / ข้อมูล, คำแนะนำวิธีแก้ และกล่องสรุปปัญหา เข้าผ่านเมนู "สถานะระบบ (Status)" ในกลุ่ม System ของ Navbar
+- [x] **รองรับ HTTPS หลัง Proxy ของ CloudPanel:** `trustProxies` เฉพาะ Loopback (ไม่เชื่อ X-Forwarded-Host) และบังคับลิงก์เป็น https เมื่อ `APP_URL` เป็น https
+- [x] **ติดตั้ง SSL สำหรับโดเมนภายใน:** ใบรับรอง Self-signed ที่มี SAN (หมดอายุ 5 มีนาคม 2029) บน CloudPanel และกระจายให้เครื่องใน Domain `SKTHAI.LOCAL` ผ่าน GPO (เครื่องนอก Domain และมือถือต้องติดตั้ง `itdesk.crt` เอง)
+- [x] ตั้ง `APP_URL=https://itdeskservice-demo.com` และ `SESSION_SECURE_COOKIE=true` บน Server และยืนยันว่า Cookie มี `secure` + `httponly`, http เปลี่ยนเส้นทางไป https และไม่มี Mixed Content
+- [ ] **แผนระยะยาว:** ย้ายไปใช้โดเมนย่อยของบริษัท (เช่น `itdesk.polymate.co.th`) พร้อมใบรับรองที่เชื่อถือได้ทั่วไป และต่ออายุใบรับรองก่อน 5 มีนาคม 2029
+
