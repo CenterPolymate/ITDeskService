@@ -21,6 +21,24 @@ use Inertia\Response;
 class TicketController extends Controller
 {
     /**
+     * ฟิลด์ของผู้ใช้ที่อนุญาตให้ส่งไปหน้ารายละเอียดใบงาน
+     */
+    private const PUBLIC_USER_COLUMNS = ['users.id', 'users.name', 'users.role'];
+
+    /**
+     * ความสัมพันธ์ของใบงานที่ชี้ไปยังผู้ปฏิบัติงานแต่ละขั้นตอน
+     */
+    private const ACTOR_RELATIONS = [
+        'analyzingBy', 'inProgressBy', 'resolvedBy', 'assignedBy', 'approvedBy', 'closedBy',
+        'cancelledBy', 'pcarOpenedBy', 'pcarAnalyzedBy', 'pcarClosedBy', 'pcarCancelledBy',
+    ];
+
+    /**
+     * ป้ายกลางที่แสดงแทนชื่อเจ้าหน้าที่ในมุมมองของผู้ใช้ทั่วไป
+     */
+    private const STAFF_DISPLAY_NAME = 'ทีมงานไอที';
+
+    /**
      * Show the form for creating a new ticket.
      */
     public function create(): Response|RedirectResponse
@@ -111,27 +129,40 @@ class TicketController extends Controller
      */
     public function show(string $id): Response
     {
+        // ส่งเฉพาะฟิลด์ของผู้ใช้ที่หน้าเว็บใช้จริง (ไม่ส่งอีเมล เบอร์โทร line_user_id หรือเวลาล็อกอินของเจ้าหน้าที่)
+        $userColumns = fn ($query) => $query->select(self::PUBLIC_USER_COLUMNS);
+        $teamColumns = fn ($query) => $query->select(['teams.id', 'teams.name', 'teams.code']);
+
         $ticket = HelpdeskCase::with([
             'attachments',
             'parts',
-            'comments.user',
-            'analyzingBy.teams',
-            'inProgressBy.teams',
-            'resolvedBy.teams',
-            'assignedBy.teams',
-            'approvedBy',
-            'closedBy',
-            'cancelledBy',
-            'pcarOpenedBy',
-            'pcarAnalyzedBy',
-            'pcarClosedBy',
-            'pcarCancelledBy',
+            'comments.user' => $userColumns,
+            'analyzingBy' => $userColumns,
+            'analyzingBy.teams' => $teamColumns,
+            'inProgressBy' => $userColumns,
+            'inProgressBy.teams' => $teamColumns,
+            'resolvedBy' => $userColumns,
+            'resolvedBy.teams' => $teamColumns,
+            'assignedBy' => $userColumns,
+            'assignedBy.teams' => $teamColumns,
+            'approvedBy' => $userColumns,
+            'closedBy' => $userColumns,
+            'cancelledBy' => $userColumns,
+            'pcarOpenedBy' => $userColumns,
+            'pcarAnalyzedBy' => $userColumns,
+            'pcarClosedBy' => $userColumns,
+            'pcarCancelledBy' => $userColumns,
         ])->findOrFail($id);
 
         // Check if user has permission to view
         $user = Auth::user();
         if ($user->role === 'user' && $ticket->requester_email !== $user->email) {
             abort(403, 'Unauthorized action.');
+        }
+
+        // User Timeline Privacy: ผู้ใช้ทั่วไปต้องไม่ได้รับชื่อจริงของเจ้าหน้าที่ใน props เลย (ไม่ใช่แค่ซ่อนบนหน้าจอ)
+        if ($user->role === 'user') {
+            $this->maskStaffIdentities($ticket);
         }
 
         // Tier 2 technicians should not see CSAT rating and feedback
@@ -716,6 +747,28 @@ class TicketController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * แทนข้อมูลเจ้าหน้าที่ (Role ที่ไม่ใช่ user) ด้วยป้ายกลาง ทั้งผู้ปฏิบัติงานทุกขั้นตอนและผู้ส่งข้อความ
+     * ข้อมูลของผู้ใช้ทั่วไป (เช่น ผู้แจ้งเอง) ยังคงแสดงตามจริง
+     */
+    private function maskStaffIdentities(HelpdeskCase $ticket): void
+    {
+        $people = collect(self::ACTOR_RELATIONS)
+            ->filter(fn (string $relation): bool => $ticket->relationLoaded($relation))
+            ->map(fn (string $relation) => $ticket->getRelation($relation))
+            ->merge($ticket->comments->pluck('user'))
+            ->filter();
+
+        foreach ($people as $person) {
+            if ($person->role === 'user') {
+                continue;
+            }
+
+            $person->setRawAttributes(['name' => self::STAFF_DISPLAY_NAME, 'role' => 'it_staff']);
+            $person->setRelations([]);
+        }
     }
 
     /**
