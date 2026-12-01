@@ -361,6 +361,18 @@ class SystemStatusService
             );
         }
 
+        $unusable = collect(['attachments', 'comments'])
+            ->map(fn (string $folder): string => storage_path('app/private/'.$folder))
+            ->filter(fn (string $path): bool => is_dir($path) && ! (is_readable($path) && is_writable($path) && is_executable($path)))
+            ->map(fn (string $path): string => basename($path))
+            ->values();
+        $rows[] = $this->row(
+            'โฟลเดอร์ไฟล์แนบ (attachments, comments)',
+            $unusable->isEmpty() ? 'อ่าน/เขียนได้' : 'เข้าไม่ได้: '.$unusable->implode(', '),
+            $unusable->isEmpty() ? self::OK : self::ERROR,
+            $unusable->isEmpty() ? '' : 'เว็บเปิดหรืออัปโหลดไฟล์แนบไม่ได้ ปรับสิทธิ์เป็น chmod 2770'
+        );
+
         $linked = is_link(public_path('storage')) || is_dir(public_path('storage'));
         $rows[] = $this->row(
             'ลิงก์ไฟล์แนบ (storage:link)',

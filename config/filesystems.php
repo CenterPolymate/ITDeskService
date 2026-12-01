@@ -33,6 +33,12 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
+            // ค่าเริ่มต้นของ Flysystem คือ 0700/0600 ทำให้ไฟล์ที่ Cron/SSH user สร้าง
+            // ถูก PHP-FPM (site user กลุ่มเดียวกัน) อ่านไม่ได้ และกลับกัน จึงเปิดสิทธิ์ให้ทั้งกลุ่ม
+            'permissions' => [
+                'file' => ['public' => 0664, 'private' => 0660],
+                'dir' => ['public' => 0775, 'private' => 0770],
+            ],
             'serve' => true,
             'throw' => false,
             'report' => false,
