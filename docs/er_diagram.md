@@ -319,8 +319,8 @@ erDiagram
 | `company_id` | `BIGINT UNSIGNED` | **FK**, Not Null | รหัสบริษัทต้นสังกัด (`COMPANIES.id`) |
 | `department_id` | `BIGINT UNSIGNED` | **FK**, Nullable | รหัสแผนกต้นสังกัด (`DEPARTMENTS.id`) |
 | `phone` | `VARCHAR(50)` | Nullable | เบอร์โทรศัพท์ติดต่อ (บังคับกรอกตอนเปิดใบงาน) |
-| `line_user_id` | `VARCHAR(255)` | Nullable | รหัส LINE User ID สำหรับรับการแจ้งเตือน |
-| `is_active` | `TINYINT(1)` | Not Null, Default `1` | สถานะบัญชี (`1` = ปกติ, `0` = ระงับการใช้งาน) |
+| `line_user_id` | `VARCHAR(255)` | **Unique**, Nullable | รหัส LINE User ID ที่ผ่านการยืนยันด้วย LIFF ID Token แล้ว (บัญชี LINE หนึ่งบัญชีผูกได้กับผู้ใช้เพียงคนเดียว หากผูกใหม่ระบบจะย้ายจากบัญชีเดิม) |
+| `is_active` | `TINYINT(1)` | Not Null, Default `1` | สถานะบัญชี (`1` = ปกติ, `0` = ระงับการใช้งาน) — Cast เป็น boolean ใน Model; บัญชีที่ระงับเข้าสู่ระบบไม่ได้และถูกตัด Session ทันที (`User::isSuspended()`) |
 | `last_login_at` | `TIMESTAMP` | Nullable | เวลาเข้าสู่ระบบล่าสุด (ไม่บันทึกเมื่อ Admin ใช้งานโหมด Impersonation) |
 | `email_verified_at` | `TIMESTAMP` | Nullable | เวลายืนยันอีเมล (อัตโนมัติหากสร้างโดย Admin หรือนำเข้าผ่าน CSV) |
 | `created_at` | `TIMESTAMP` | Nullable | วันเวลาที่สร้างบัญชี |
@@ -564,3 +564,5 @@ erDiagram
 22. **การจัดวางข้อมูลตามบริบท (Context-based Ticket Layout):** จัดกลุ่มข้อมูลผู้แจ้งและผู้แจ้งแทน (`👤 [ผู้แจ้ง] ([แผนก]) ↳ แจ้งแทน [ผู้ใช้จริง]`) แยกบรรทัดกับสถานที่ (`📍 [สถานที่]`) พร้อมตัดความยาว (Truncate) และใส่ Tooltip ช่วยรักษาความสูงของแถวตารางใน Dashboard ให้เป็นระเบียบและสม่ำเสมอสอดคล้องกันทุกอุปกรณ์
 23. **การปรับปรุงการแสดงผลคอลัมน์สถานะและ SLA (Status & SLA Presentation Refinement - Issue #4):** แผนการปรับปรุงโครงสร้างการแสดงผล Badges ภายในคอลัมน์สถานะบน Dashboard เพื่อลดการซ้อนทับกันหลายชั้นในแนวตั้ง (Vertical Stacking) และจัดระเบียบสถานะ Task 2 (PCAR) ให้สอดคล้องกับบริบทของเคส
 24. **การควบคุมสิทธิ์การลบบัญชีผู้ใช้ (Smart Delete):** หากผู้ใช้ยังไม่มีประวัติผูกกับใบงาน ระบบจะทำการลบถาวร (Hard Delete) เพื่อลดขยะในระบบ แต่หากมีประวัติเคสหรือล็อกผูกอยู่แล้ว ระบบจะระงับการใช้งาน (`is_active = 0`) แทน เพื่อรักษาความสมบูรณ์ของความสัมพันธ์ในฐานข้อมูล (Data Integrity)
+25. **การตรวจสิทธิ์ราย Action และสถานะใบงาน (Action-level Authorization):** การเปลี่ยนแปลงฟิลด์ใน `HELPDESK_CASES` ผ่าน `updateStatus`/`assign` ต้องผ่านการตรวจ Role/ทีมที่รับผิดชอบ (`escalated_to_team` เทียบกับ `TEAM_USER`) และสถานะปัจจุบันของใบงานเสมอ เช่น `resolved_at` บันทึกได้เฉพาะจากสถานะ `in_progress`, `closed_at` จาก `accept_resolution` ได้เฉพาะเมื่อ `resolved` และ `pcar_closed_at` ได้เฉพาะเมื่อ `preventive_measure = 'pending_review'` โดย Manager ส่วน `TICKET_COMMENTS` ที่สร้างโดย Role `user` ต้องเป็นใบงานที่ตนเป็นผู้แจ้งและยังไม่ปิด/ยกเลิก
+26. **การตรวจสถานะระบบแบบอ่านอย่างเดียว (System Status):** หน้าสถานะระบบอ่านข้อมูลจากตาราง `MIGRATIONS`, `AUDIT_LOGS`, `SETTINGS` (`audit_log_retention_years`), `JOBS` และ `FAILED_JOBS` เพื่อแสดงผลเท่านั้น ห้ามเขียนหรือแก้ไขข้อมูลใดๆ
