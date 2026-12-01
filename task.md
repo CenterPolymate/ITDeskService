@@ -408,6 +408,18 @@
   - [x] **SSH Key สำหรับดึง Backup ถูกเขียนทับ:** Key ที่เพิ่มด้วยมือใน `~/.ssh/authorized_keys` หายไป จึงเพิ่มใหม่ผ่าน CloudPanel → Site → SSH/FTP → SSH Keys เพื่อไม่ให้ถูกเขียนทับอีก และรัน Task ดึง Backup ผ่านอีกครั้ง
   - [x] **รหัส Backup:** ผู้ใช้ตัดสินใจคงรหัส 10 ตัวที่ตั้งไว้ (ไม่บังคับ 16 ตัว) พร้อมสคริปต์ `check-backup-password.ps1` บนโน้ตบุ๊กสำหรับตรวจว่ารหัสที่จดไว้เปิดไฟล์ Backup ล่าสุดได้
 
+- [ ] **Go-Live Audit รอบที่ 2 (1 ธันวาคม 2026 หลังเปิดใช้งานจริง) – งานที่ต้องแก้:**
+  - **ผลรวม:** ไม่พบปัญหาระดับ CRITICAL / HIGH · `composer audit` และ `npm audit` ไม่พบช่องโหว่ · เทสต์ 242/242 ผ่าน · Production: http→https 301, Cookie `secure`+`httponly`, `.env`/`.git` = 404, ไม่มี Directory Listing, ไม่มี Stack Trace, หน้า `/login` p50 0.098 วินาที
+  - [ ] **A1 (MEDIUM) – ช่อง "รายละเอียดสาเหตุ" (`root_cause_detail`) Error 500 เมื่อยาวเกิน 255 ตัวอักษร:** คอลัมน์เป็น `VARCHAR(255)` (migration `2026_09_17_081204_add_pcar_fields_to_helpdesk_cases_table.php`) แต่ `TicketController@updateStatus` ตรวจเพียง `nullable|string` และ `Tickets/Show.jsx` ไม่มี `maxLength` เมื่อ MySQL `strict => true` จะปฏิเสธข้อมูล ช่างเห็น Error 500 และข้อความที่พิมพ์หาย → เพิ่ม `max:255` + ข้อความแจ้งเตือนภาษาไทย + `maxLength` / ตัวนับตัวอักษรในหน้าเว็บ + Feature Test
+  - [ ] **A2 (LOW) – ช่องข้อความยาวไม่จำกัดความยาว:** `resolution_notes`, `why_1`–`why_3`, `cancellation_reason` (`TicketController.php` ~บรรทัด 309–316) และ `message` ของ Comment (`TicketCommentController.php:29`) เป็นคอลัมน์ `TEXT` (64 KB ≈ 21,000 ตัวอักษรภาษาไทย) หากเกินจะ Error 500 → กำหนด `max` ที่เหมาะสม (เช่น 5,000) ทั้ง Server และหน้าเว็บ
+  - [ ] **A3 (LOW · ยังไม่ยืนยัน) – แพ็กเกจสำหรับพัฒนาอาจติดตั้งบน Production:** พบโฟลเดอร์ `storage/inertia-devtools/` บน Server → ตรวจด้วย `composer show laravel/boost` หากพบให้รัน `composer install --no-dev --optimize-autoloader` และลบ `storage/inertia-devtools/`, `storage/logs/browser.log`, `storage/app/backup-temp`
+  - [ ] **A4 (LOW) – ไม่มี Security Header `Strict-Transport-Security` และ `Content-Security-Policy`:** ปัจจุบันมีเฉพาะ `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` → เพิ่ม HSTS (เริ่มจาก `max-age` สั้น) ใน Vhost ของ CloudPanel และพิจารณา CSP แบบ Report-Only ก่อน
+  - [ ] **A5 (LOW · ยังไม่ยืนยัน) – `laravel.log` ไม่มีการตัดไฟล์ (ขนาด 1.7 MB):** ตั้ง `LOG_STACK=daily` (และ `LOG_DAILY_DAYS`) ใน `.env` บน Server แล้ว `php artisan config:clear`
+  - [ ] **A6 (LOW) – อัปโหลดโลโก้แบบ SVG ได้ (`SettingController.php:134-136`):** SVG ฝังสคริปต์ได้ ความเสี่ยงต่ำเพราะเฉพาะ Administrator → พิจารณาตัด `svg` ออกจาก `mimes` หรือ Sanitize ไฟล์
+  - [ ] **A7 (ทราบอยู่แล้ว) – Manager ยังไม่ถูกจำกัดตาม `managedTeams`** เมื่อเลื่อน/ลดบทบาท และยังไม่บล็อกเมื่อมีเคสค้าง
+  - [ ] **ยังตรวจไม่ได้ (NOT VERIFIED):** เวลาตอบสนองของหน้าที่ต้อง Login (p95/p99) และสิทธิ์ผู้ใช้ MySQL บน Server (`SHOW GRANTS` – Least Privilege)
+  - [ ] **ปรับปรุงระยะยาว:** แยก `Tickets/Show.jsx` (2,394 บรรทัด) และ `Dashboard/ItStaffDashboard.jsx` (2,052 บรรทัด) เป็น Component ย่อย, อัปเดตแพ็กเกจระดับ minor (เช่น `spatie/laravel-backup` 10.5.1, `inertiajs/inertia-laravel` 3.8.0) และเขียนขั้นตอน Rollback (`git checkout <commit>` เพราะ `public/build` ถูก commit ไว้แล้ว)
+
 ---
 
 ## 📌 รายการรอพิจารณาและเปิด Issue (Pending Issues & Proposals)
