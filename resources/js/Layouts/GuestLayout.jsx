@@ -7,12 +7,8 @@ export default function GuestLayout({ children, isRegister }) {
     const appName = branding?.app_name || 'ITDeskService';
 
     return (
-        <div className="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 relative overflow-hidden bg-animated-gradient">
-            {/* Decorative circles */}
-            <div className="absolute top-0 left-0 w-64 h-64 bg-white opacity-10 rounded-full mix-blend-overlay filter blur-3xl transform -translate-x-1/2 -translate-y-1/2"></div>
-            <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-400 opacity-20 rounded-full mix-blend-overlay filter blur-3xl transform translate-x-1/3 translate-y-1/3"></div>
-
-            <div className="relative z-10 w-full sm:max-w-md mt-6 px-8 py-10 glassmorphism shadow-2xl overflow-hidden sm:rounded-2xl">
+        <div className="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 relative overflow-hidden bg-slate-100">
+            <div className="relative z-10 w-full sm:max-w-md mt-6 px-8 py-10 bg-white border border-slate-200 shadow-sm overflow-hidden sm:rounded-2xl">
                 <div className="flex justify-center mb-6">
                     <Link href="/">
                         <img src={logoSrc} alt={appName} className="h-20 max-w-[240px] w-auto object-contain drop-shadow-md" />

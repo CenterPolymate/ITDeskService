@@ -102,7 +102,7 @@ export default function Login({ status }) {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-md text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transform transition hover:-translate-y-0.5 duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-md text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transform transition hover:-translate-y-0.5 duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         เข้าสู่ระบบ (Log in)
                     </button>
