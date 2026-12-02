@@ -157,14 +157,12 @@ export default function Edit({ normal_user, companies = [] }) {
                                         className="block mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
                                         required
                                     >
-                                        <option value="user">User ทั่วไป</option>
-                                        <option value="helpdesk">Helpdesk (Tier 1)</option>
-                                        <option value="team_hardware">Team Hardware</option>
-                                        <option value="team_network">Team Network</option>
-                                        <option value="team_software">Team Software</option>
-                                        <option value="manager">Manager (Tier 3)</option>
+                                        <option value="user">End User / ผู้ใช้งานทั่วไป</option>
+                                        <option value="helpdesk">Service Desk Agent (Tier 1)</option>
+                                        <option value="technician">Technical Specialist (Tier 2)</option>
+                                        <option value="manager">IT Service Manager (Tier 3)</option>
                                         {auth.user?.role === 'administrator' && (
-                                            <option value="administrator">Administrator</option>
+                                            <option value="administrator">System Administrator</option>
                                         )}
                                     </select>
                                     {errors.role && <p className="mt-1 text-sm text-red-600">{errors.role}</p>}

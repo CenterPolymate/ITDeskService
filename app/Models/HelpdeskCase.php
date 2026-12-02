@@ -39,6 +39,14 @@ class HelpdeskCase extends Model
         'is_near_overdue',
     ];
 
+    /**
+     * ผู้ใช้ทั่วไปเห็นได้เฉพาะใบงานที่ตนเป็นผู้แจ้ง ส่วนทีม IT และ Admin เห็นได้ทุกใบ
+     */
+    public function isVisibleTo(User $user): bool
+    {
+        return $user->role !== 'user' || $this->requester_email === $user->email;
+    }
+
     public function attachments()
     {
         return $this->morphMany(Attachment::class, 'attachable');
@@ -111,6 +119,9 @@ class HelpdeskCase extends Model
         'pcar_analyzed_by',
         'pcar_closed_at',
         'pcar_closed_by',
+        'pcar_cancellation_reason',
+        'pcar_cancelled_at',
+        'pcar_cancelled_by',
     ];
 
     /**
@@ -136,6 +147,7 @@ class HelpdeskCase extends Model
             'pcar_opened_at' => 'datetime',
             'pcar_analyzed_at' => 'datetime',
             'pcar_closed_at' => 'datetime',
+            'pcar_cancelled_at' => 'datetime',
             'preventive_measure_specific_due_date' => 'date',
             'preventive_measure_systemic_due_date' => 'date',
         ];
@@ -232,6 +244,11 @@ class HelpdeskCase extends Model
         return $this->belongsTo(User::class, 'pcar_closed_by');
     }
 
+    public function pcarCancelledBy()
+    {
+        return $this->belongsTo(User::class, 'pcar_cancelled_by');
+    }
+
     public function comments()
     {
         return $this->hasMany(TicketComment::class, 'helpdesk_case_id');
@@ -255,6 +272,7 @@ class HelpdeskCase extends Model
                     $q->where('ticket_no', 'like', "%{$search}%")
                         ->orWhere('title', 'like', "%{$search}%")
                         ->orWhere('requester_name', 'like', "%{$search}%")
+                        ->orWhere('actual_user_name', 'like', "%{$search}%")
                         ->orWhere('department', 'like', "%{$search}%")
                         ->orWhere('assigned_to', 'like', "%{$search}%");
                 });
@@ -268,6 +286,24 @@ class HelpdeskCase extends Model
                     $query->whereNotIn('status', ['closed', 'cancelled']);
                 } elseif ($status === 'completed') {
                     $query->whereIn('status', ['closed', 'cancelled']);
+                } elseif ($status === 'closed_today') {
+                    $today = now()->timezone('Asia/Bangkok')->toDateString();
+                    $query->where('status', 'closed')
+                        ->where(function ($q) use ($today) {
+                            $q->whereDate('closed_at', $today)
+                                ->orWhere(function ($sq) use ($today) {
+                                    $sq->whereNull('closed_at')->whereDate('updated_at', $today);
+                                });
+                        });
+                } elseif ($status === 'cancelled_today') {
+                    $today = now()->timezone('Asia/Bangkok')->toDateString();
+                    $query->where('status', 'cancelled')
+                        ->where(function ($q) use ($today) {
+                            $q->whereDate('cancelled_at', $today)
+                                ->orWhere(function ($sq) use ($today) {
+                                    $sq->whereNull('cancelled_at')->whereDate('updated_at', $today);
+                                });
+                        });
                 } elseif ($status === 'breached') {
                     $query->whereIn('status', ['resolved', 'closed'])
                         ->whereNotNull('sla_due_at')
@@ -288,15 +324,21 @@ class HelpdeskCase extends Model
                         ->whereNull('requires_preventive_measure');
                 } elseif ($status === 'task2_all') {
                     $user = Auth::user();
-                    if (! $user || in_array($user->role, ['manager', 'administrator'])) {
+                    if (! $user || (method_exists($user, 'isManager') && $user->isManager()) || in_array($user->role, ['manager', 'manager_software', 'manager_network_hardware', 'administrator'])) {
                         $query->where('status', 'closed')
                             ->where(function ($q) {
                                 $q->whereNull('requires_preventive_measure')
-                                    ->orWhere('requires_preventive_measure', true);
+                                    ->orWhere('requires_preventive_measure', true)
+                                    ->orWhereNotNull('pcar_no')
+                                    ->orWhere('preventive_measure', 'cancelled');
                             });
                     } else {
                         $query->where('status', 'closed')
-                            ->where('requires_preventive_measure', true);
+                            ->where(function ($q) {
+                                $q->where('requires_preventive_measure', true)
+                                    ->orWhereNotNull('pcar_no')
+                                    ->orWhere('preventive_measure', 'cancelled');
+                            });
                     }
                 } elseif ($status === 'task2_assigned') {
                     $query->where('status', 'closed')
@@ -317,6 +359,12 @@ class HelpdeskCase extends Model
                     $query->where('status', 'closed')
                         ->where('requires_preventive_measure', true)
                         ->where('preventive_measure', 'done');
+                } elseif ($status === 'task2_cancelled') {
+                    $query->where('status', 'closed')
+                        ->where(function ($q) {
+                            $q->where('preventive_measure', 'cancelled')
+                                ->orWhereNotNull('pcar_cancelled_at');
+                        });
                 } elseif ($status !== 'all') {
                     $query->where('status', $status);
                 }
@@ -340,6 +388,55 @@ class HelpdeskCase extends Model
                 if ($team !== 'all') {
                     $query->where('escalated_to_team', $team);
                 }
+            })
+            ->when($filters['technician_id'] ?? null, function ($query, $technicianId) {
+                if (! empty($technicianId) && $technicianId !== 'all') {
+                    $query->where(function ($q) use ($technicianId) {
+                        $q->where('in_progress_by', $technicianId)
+                            ->orWhere('analyzing_by', $technicianId)
+                            ->orWhere('pcar_opened_by', $technicianId)
+                            ->orWhere('pcar_analyzed_by', $technicianId);
+                    });
+                }
+            })
+            ->when($filters['tier2_tab'] ?? null, function ($query, $tab) {
+                $user = Auth::user();
+                if (! $user) {
+                    return;
+                }
+
+                if ($tab === 'my_work') {
+                    $query->where(function ($q) use ($user) {
+                        $q->where('in_progress_by', $user->id)
+                            ->orWhere('analyzing_by', $user->id);
+                    })->whereNotIn('status', ['closed', 'cancelled']);
+                } elseif ($tab === 'team_queue') {
+                    $query->where('status', 'assigned')
+                        ->whereNull('in_progress_by')
+                        ->whereNull('analyzing_by');
+                }
+            })
+            ->when(($filters['manager_tab'] ?? null) === 'task2' && empty($filters['status']), function ($query) {
+                $user = Auth::user();
+                if (! $user || (method_exists($user, 'isManager') && $user->isManager()) || in_array($user->role, ['manager', 'manager_software', 'manager_network_hardware', 'administrator'])) {
+                    $query->where('status', 'closed')
+                        ->where(function ($q) {
+                            $q->whereNull('requires_preventive_measure')
+                                ->orWhere('requires_preventive_measure', true)
+                                ->orWhereNotNull('pcar_no')
+                                ->orWhere('preventive_measure', 'cancelled');
+                        });
+                } else {
+                    $query->where('status', 'closed')
+                        ->where(function ($q) {
+                            $q->where('requires_preventive_measure', true)
+                                ->orWhereNotNull('pcar_no')
+                                ->orWhere('preventive_measure', 'cancelled');
+                        });
+                }
+            })
+            ->when(($filters['manager_tab'] ?? null) === 'task1' && empty($filters['status']), function ($query) {
+                $query->whereNotIn('status', ['closed', 'cancelled']);
             });
     }
 
@@ -357,7 +454,7 @@ class HelpdeskCase extends Model
             'approved' => 'รอหัวหน้าปิดใบงาน',
             'closed' => 'ปิดใบงาน',
             'cancelled' => 'ยกเลิกเคส',
-            default => $this->status,
+            default => (string) ($this->status ?: 'รอดำเนินการ'),
         };
     }
 
@@ -377,8 +474,13 @@ class HelpdeskCase extends Model
                 'in_progress' => 'PCAR: กำลังดำเนินการ',
                 'pending_review' => 'PCAR: รอตรวจสอบปิด',
                 'done' => 'PCAR: ปิดมาตรการ',
+                'cancelled' => 'PCAR: ยกเลิกมาตรการ',
                 default => 'PCAR: '.$this->preventive_measure,
             };
+        }
+
+        if ($this->preventive_measure === 'cancelled' || ! empty($this->pcar_cancellation_reason)) {
+            return 'PCAR: ยกเลิกมาตรการ';
         }
 
         return null;
@@ -400,8 +502,13 @@ class HelpdeskCase extends Model
                 'in_progress' => 'bg-yellow-100 text-yellow-700',
                 'pending_review' => 'bg-blue-100 text-blue-700',
                 'done' => 'bg-teal-100 text-teal-700',
+                'cancelled' => 'bg-slate-100 text-slate-600 border border-slate-200',
                 default => 'bg-gray-100 text-gray-700',
             };
+        }
+
+        if ($this->preventive_measure === 'cancelled' || ! empty($this->pcar_cancellation_reason)) {
+            return 'bg-slate-100 text-slate-600 border border-slate-200';
         }
 
         return null;

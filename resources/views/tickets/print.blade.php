@@ -5,11 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>P-CAR Report - {{ $ticket->pcar_no }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body {
-            font-family: 'Sarabun', sans-serif;
+            font-family: 'Sarabun', 'Tahoma', 'Leelawadee UI', sans-serif;
             background-color: #f3f4f6;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -124,7 +123,63 @@
             border-bottom: 1px dotted black;
             min-height: 14px;
         }
+
+        /* WATERMARK FOR CANCELLED PCAR */
+        .watermark-cancelled {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-25deg);
+            pointer-events: none;
+            z-index: 50;
+            width: 85%;
+            max-width: 620px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .watermark-inner {
+            border: 4px dashed rgba(220, 38, 38, 0.45);
+            background-color: rgba(254, 242, 242, 0.22);
+            color: #b91c1c;
+            padding: 16px 24px;
+            border-radius: 14px;
+            text-align: center;
+            width: 100%;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.08);
+        }
+
+        .watermark-title {
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            color: #dc2626;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+
+        .watermark-reason {
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.4;
+            color: #991b1b;
+            margin-bottom: 6px;
+            word-break: break-word;
+        }
+
+        .watermark-meta {
+            font-size: 10px;
+            color: #7f1d1d;
+            border-top: 1px dashed rgba(220, 38, 38, 0.3);
+            padding-top: 4px;
+            margin-top: 4px;
+        }
     </style>
+    {{-- Tailwind build ในเครื่องแทน cdn.tailwindcss.com (ทำงานได้แม้ไม่มีอินเทอร์เน็ต)
+         ต้องโหลดหลัง <style> ด้านบน ให้ลำดับ CSS เหมือนเดิม (CDN แทรกสไตล์ไว้ท้าย <head>) เพื่อคงหน้าตาแบบ Pixel-perfect
+         ฟอนต์ Sarabun ยังโหลดจาก Google Fonts หากเข้าไม่ได้จะใช้ฟอนต์ไทยของระบบแทน --}}
+    @vite('resources/css/standalone.css')
 </head>
 
 <body class="py-4">
@@ -143,13 +198,35 @@
     </div>
 
     <div class="legal-page">
+        @if ($ticket->preventive_measure === 'cancelled' || (! empty($ticket->pcar_cancellation_reason) && $ticket->requires_preventive_measure === false))
+            <!-- WATERMARK: P-CAR CANCELLED -->
+            <div class="watermark-cancelled">
+                <div class="watermark-inner">
+                    <div class="watermark-title">⚠️ P-CAR ถูกยกเลิก / CANCELLED</div>
+                    @if ($ticket->pcar_cancellation_reason)
+                        <div class="watermark-reason">
+                            <span class="font-bold">สาเหตุที่ยกเลิก:</span> {{ $ticket->pcar_cancellation_reason }}
+                        </div>
+                    @endif
+                    <div class="watermark-meta">
+                        @if ($ticket->pcarCancelledBy)
+                            <span>ยกเลิกโดย: {{ $ticket->pcarCancelledBy->name }}</span>
+                        @endif
+                        @if ($ticket->pcar_cancelled_at)
+                            <span class="ml-2">วันที่: {{ $ticket->pcar_cancelled_at->locale('th')->translatedFormat('d F Y H:i น.') }}</span>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <!-- HEADER -->
         <table class="w-full border border-black border-b-0 text-[10px]" style="table-layout: fixed;">
             <tr>
                 <td rowspan="2" class="text-center align-middle border-r-0" style="width: 20%; height: 50px;">
-                    <div class="flex items-center justify-center h-full p-2">
-                        <img src="{{ asset('images/polymate-logo.png') }}" alt="Polymate Logo"
-                            class="max-h-[35px] w-auto object-contain">
+                    <div class="flex flex-col items-center justify-center h-full p-1">
+                        <img src="{{ $branding['app_logo'] ?? asset('images/polymate-logo.png') }}" alt="{{ $branding['app_name'] ?? 'Logo' }}"
+                            class="max-h-[30px] w-auto object-contain">
                     </div>
                 </td>
                 <td rowspan="2" class="text-center align-middle font-bold text-[13px] border-l-0 px-1"
@@ -277,11 +354,11 @@
                         @if ($ticket->attachments && $ticket->attachments->count() > 0)
                             @php $imgCount = $ticket->attachments->count(); @endphp
                             @foreach ($ticket->attachments as $attachment)
-                                <img src="{{ asset('storage/' . $attachment->file_path) }}" alt="Attachment"
+                                <img src="{{ route('files.attachment', $attachment->id) }}" alt="Attachment"
                                     class="{{ $imgCount == 1 ? 'max-w-[95%]' : 'max-w-[48%]' }} max-h-full object-contain p-[2px]">
                             @endforeach
                         @elseif ($ticket->attachment_path)
-                            <img src="{{ asset('storage/' . $ticket->attachment_path) }}" alt="Attachment"
+                            <img src="{{ route('files.ticket', $ticket->id) }}" alt="Attachment"
                                 class="max-w-[95%] max-h-full object-contain p-[2px]">
                         @endif
                     </div>

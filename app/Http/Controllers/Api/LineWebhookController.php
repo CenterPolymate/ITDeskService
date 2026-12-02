@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\HelpdeskCase;
 use App\Models\User;
 use App\Services\SlaService;
+use App\Services\TicketNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use LINE\LINEBot;
@@ -20,8 +21,8 @@ class LineWebhookController extends Controller
 
     public function __construct()
     {
-        $httpClient = new CurlHTTPClient(env('LINE_BOT_CHANNEL_ACCESS_TOKEN', ''));
-        $this->bot = new LINEBot($httpClient, ['channelSecret' => env('LINE_BOT_CHANNEL_SECRET', '')]);
+        $httpClient = new CurlHTTPClient((string) config('services.line.channel_access_token'));
+        $this->bot = new LINEBot($httpClient, ['channelSecret' => (string) config('services.line.channel_secret')]);
     }
 
     public function handle(Request $request)
@@ -61,12 +62,25 @@ class LineWebhookController extends Controller
             $ticketNo = trim(str_replace('เช็คสถานะ', '', $command));
 
             if (empty($ticketNo)) {
-                $this->bot->replyMessage($replyToken, new TextMessageBuilder("กรุณาระบุหมายเลข Ticket ด้วยครับ\nเช่น เช็คสถานะ HD-202610-0001"));
+                $this->bot->replyMessage($replyToken, new TextMessageBuilder("กรุณาระบุหมายเลข Ticket ด้วยครับ\nเช่น เช็คสถานะ IT-202612-0001"));
 
                 return;
             }
 
-            $ticket = HelpdeskCase::where('ticket_no', $ticketNo)->first();
+            // ต้องผูกบัญชีก่อน และผู้ใช้ทั่วไปดูได้เฉพาะใบงานของตนเอง (สิทธิ์เดียวกับหน้าเว็บ)
+            $linkedUser = $userId ? User::where('line_user_id', $userId)->first() : null;
+
+            if (! $linkedUser || $linkedUser->isSuspended()) {
+                $this->bot->replyMessage($replyToken, new TextMessageBuilder("⚠️ กรุณาผูกบัญชีผู้ใช้ระบบก่อนเช็คสถานะครับ\n\nคลิกลิงก์นี้เพื่อผูกบัญชี:\n".url('/line/link-account')));
+
+                return;
+            }
+
+            $ticket = HelpdeskCase::where('ticket_no', $ticketNo)
+                ->when($linkedUser->role === 'user', function ($query) use ($linkedUser) {
+                    $query->where('requester_email', $linkedUser->email);
+                })
+                ->first();
 
             if (! $ticket) {
                 $this->bot->replyMessage($replyToken, new TextMessageBuilder("ไม่พบหมายเลข Ticket: {$ticketNo} ในระบบครับ"));
@@ -91,8 +105,21 @@ class LineWebhookController extends Controller
                 $user = User::where('line_user_id', $userId)->first();
             }
 
+            if ($user && $user->isSuspended()) {
+                $this->bot->replyMessage($replyToken, new TextMessageBuilder('⚠️ บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบครับ'));
+
+                return;
+            }
+
             if (! $user) {
                 $replyText = "⚠️ คุณยังไม่ได้ผูกบัญชีผู้ใช้ระบบครับ\n\nกรุณากดปุ่ม 'ผูกบัญชี' จากเมนูด้านล่าง หรือคลิกลิงก์นี้เพื่อผูกบัญชี:\n".url('/line/link-account');
+                $this->bot->replyMessage($replyToken, new TextMessageBuilder($replyText));
+
+                return;
+            }
+
+            if ($user->role !== 'user') {
+                $replyText = '⚠️ ขออภัยครับ บัญชีของคุณมีบทบาทเป็นทีมงานไอที/ผู้ดูแลระบบ เฉพาะผู้ใช้งานทั่วไป (User) เท่านั้นที่มีสิทธิ์เปิดใบงานแจ้งซ่อม';
                 $this->bot->replyMessage($replyToken, new TextMessageBuilder($replyText));
 
                 return;
@@ -108,19 +135,14 @@ class LineWebhookController extends Controller
                 return;
             }
 
-            // Create Ticket
-            $ticketNo = 'IT-'.now()->format('Ymd').'-'.str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
-            while (HelpdeskCase::where('ticket_no', $ticketNo)->exists()) {
-                $ticketNo = 'IT-'.now()->format('Ymd').'-'.str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT);
-            }
-
+            // Create Ticket: ใช้เลขที่ใบงานรูปแบบเดียวกับหน้าเว็บ (IT-YYYYMM-XXXX) และบันทึกบริษัทเพื่อคำนวณ SLA/รายงานได้ถูกต้อง
             $companyModel = Company::where('name', $user->company)->first();
             $slaType = $companyModel ? $companyModel->sla_type : '8x5';
             $slaService = app(SlaService::class);
 
-            $ticket = HelpdeskCase::create([
+            $ticket = app(TicketNumberService::class)->createTicket([
                 'user_id' => $user->id,
-                'ticket_no' => $ticketNo,
+                'company' => $user->company,
                 'title' => 'แจ้งปัญหาจาก LINE: '.mb_substr($data['description'], 0, 50),
                 'description' => "รายละเอียดจาก LINE OA:\n".$text,
                 'category' => 'Other',

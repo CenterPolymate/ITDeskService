@@ -6,6 +6,7 @@ use App\Models\Attachment;
 use App\Models\HelpdeskCase;
 use App\Models\TicketComment;
 use App\Models\TicketPart;
+use App\Services\TicketFileService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -49,15 +50,17 @@ class ClearTickets extends Command
         // 1. ลบไฟล์จริงใน Storage
         $attachments = Attachment::where('attachable_type', HelpdeskCase::class)->get();
         foreach ($attachments as $att) {
-            if (! empty($att->file_path) && Storage::disk('public')->exists($att->file_path)) {
-                Storage::disk('public')->delete($att->file_path);
-            }
+            app(TicketFileService::class)->delete($att->file_path);
         }
 
-        // ล้างไฟล์ในโฟลเดอร์ attachments หากยังมีค้างอยู่
-        if (Storage::disk('public')->exists('attachments')) {
-            Storage::disk('public')->deleteDirectory('attachments');
-            Storage::disk('public')->makeDirectory('attachments');
+        // ล้างไฟล์ในโฟลเดอร์ attachments และ comments หากยังมีค้างอยู่ (ทั้ง disk ส่วนตัวและ disk public เดิม)
+        foreach ([TicketFileService::DISK, TicketFileService::LEGACY_DISK] as $diskName) {
+            foreach (TicketFileService::FOLDERS as $folder) {
+                if (Storage::disk($diskName)->exists($folder)) {
+                    Storage::disk($diskName)->deleteDirectory($folder);
+                    Storage::disk($diskName)->makeDirectory($folder);
+                }
+            }
         }
 
         // 2. ลบข้อมูลจากฐานข้อมูล

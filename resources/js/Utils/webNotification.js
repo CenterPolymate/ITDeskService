@@ -161,12 +161,120 @@ export async function requestNotificationPermission() {
 }
 
 /**
- * Trigger a browser notification and chime.
+ * Get viewed tickets storage key for user.
+ */
+function getViewedStorageKey(userId = null) {
+    return userId ? `itdesk_viewed_tickets_${userId}` : 'itdesk_viewed_tickets';
+}
+
+/**
+ * Get list of viewed ticket IDs from localStorage.
+ */
+export function getViewedTicketIds(userId = null) {
+    if (typeof window === 'undefined') return new Set();
+    try {
+        const key = getViewedStorageKey(userId);
+        const stored = localStorage.getItem(key);
+        if (!stored) return new Set();
+        const parsed = JSON.parse(stored);
+        return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+    } catch {
+        return new Set();
+    }
+}
+
+/**
+ * Check if a ticket has already been viewed.
+ */
+export function isTicketViewed(ticketId, userId = null) {
+    if (!ticketId) return false;
+    const viewedSet = getViewedTicketIds(userId);
+    return viewedSet.has(String(ticketId));
+}
+
+/**
+ * Mark a ticket as viewed by the user.
+ */
+export function markTicketAsViewed(ticketId, userId = null) {
+    if (typeof window === 'undefined' || !ticketId) return;
+    try {
+        const strId = String(ticketId);
+        const key = getViewedStorageKey(userId);
+        const viewedSet = getViewedTicketIds(userId);
+        viewedSet.add(strId);
+
+        // Keep up to 300 recent ticket IDs
+        const arr = Array.from(viewedSet).slice(-300);
+        localStorage.setItem(key, JSON.stringify(arr));
+
+        // Dispatch window event so toasts & tables can react immediately
+        window.dispatchEvent(
+            new CustomEvent('itdesk:ticket-viewed', {
+                detail: { ticketId: strId, userId },
+            })
+        );
+    } catch {}
+}
+
+/**
+ * Dismiss active toast for a specific ticket.
+ */
+export function dismissToastByTicketId(ticketId) {
+    if (typeof window === 'undefined' || !ticketId) return;
+    window.dispatchEvent(
+        new CustomEvent('itdesk:dismiss-toast', {
+            detail: { ticketId: String(ticketId) },
+        })
+    );
+}
+
+/**
+ * Dispatch an In-App Toast notification on screen.
+ */
+export function showInAppToast(toastData) {
+    if (typeof window === 'undefined') return;
+    const detail = typeof toastData === 'string' ? { title: toastData } : toastData;
+    window.dispatchEvent(new CustomEvent('itdesk:toast', { detail }));
+}
+
+/**
+ * Trigger a browser notification, in-app toast, and chime.
  */
 export function sendBrowserNotification(title, options = {}) {
-    // Always play chime if sound is enabled
+    // 1. Always play chime if sound is enabled
     playNotificationChime(false);
 
+    // 2. Dispatch In-App Toast for instant visual feedback on screen
+    if (typeof window !== 'undefined') {
+        const toastId = options.tag || `toast-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
+        window.dispatchEvent(
+            new CustomEvent('itdesk:toast', {
+                detail: {
+                    id: toastId,
+                    title,
+                    body: options.body || '',
+                    tag: options.tag || null,
+                    url: options.url || null,
+                    onClick: options.onClick || null,
+                    priority: options.priority || null,
+                    type:
+                        options.type ||
+                        (title.includes('🚨') || title.includes('ด่วนที่สุด')
+                            ? 'urgent'
+                            : title.includes('💬')
+                            ? 'chat'
+                            : title.includes('🎉')
+                            ? 'resolved'
+                            : 'new'),
+                    ticket_no: options.ticket_no || null,
+                    ticket_id: options.ticket_id || null,
+                    duration: options.duration || 8000,
+                },
+            })
+        );
+    }
+
+    // 3. Trigger native OS/Browser notification if permitted
     if (!isNotificationSupported() || Notification.permission !== 'granted') {
         return null;
     }
@@ -207,5 +315,10 @@ if (typeof window !== 'undefined') {
         getNotificationPermission,
         requestNotificationPermission,
         sendBrowserNotification,
+        showInAppToast,
+        getViewedTicketIds,
+        isTicketViewed,
+        markTicketAsViewed,
+        dismissToastByTicketId,
     };
 }

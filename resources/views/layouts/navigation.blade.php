@@ -5,13 +5,15 @@
             <div class="flex items-center">
                 <!-- Logo & Title -->
                 <div class="shrink-0 flex items-center gap-3">
-                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2">
+                    <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
                         <div>
-                            <img src="{{ asset('images/polymate-logo.png') }}" alt="Polymate Logo" class="h-8 w-auto">
+                            <img src="{{ $branding['app_logo'] ?? asset('images/polymate-logo.png') }}" alt="{{ $branding['app_name'] ?? 'ITDeskService' }}" class="h-8 max-w-[140px] w-auto object-contain">
                         </div>
-                        <span class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-indigo-600 hidden sm:block whitespace-nowrap">
-                            ITDeskService
-                        </span>
+                        <div class="flex flex-col text-left">
+                            <span class="text-base sm:text-lg font-bold text-indigo-600 whitespace-nowrap leading-tight">
+                                {{ $branding['app_name'] ?? 'ITDeskService' }}
+                            </span>
+                        </div>
                     </a>
                 </div>
 
@@ -21,13 +23,19 @@
                         {{ __('Dashboard') }}
                     </x-nav-link>
 
-                    @if(in_array(Auth::user()?->role, ['manager', 'administrator']))
+                    @php
+                        $user = Auth::user();
+                        $isManagerOrAdmin = $user && ($user->isManager() || $user->role === 'administrator');
+                        $isAdmin = $user && $user->role === 'administrator';
+                    @endphp
+
+                    @if($isManagerOrAdmin)
                         <x-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                             {{ __('รายงานสถิติ') }}
                         </x-nav-link>
                     @endif
 
-                    @if(in_array(Auth::user()?->role, ['manager', 'administrator']))
+                    @if($isManagerOrAdmin || $user?->role === 'helpdesk')
                         <div class="hidden sm:flex sm:items-center">
                             <x-dropdown align="left" width="48">
                                 <x-slot name="trigger">
@@ -42,25 +50,25 @@
                                 </x-slot>
 
                                 <x-slot name="content">
-                                    <x-dropdown-link :href="route('users.index')">
-                                        {{ __('ทีม IT') }}
-                                    </x-dropdown-link>
-                                    @if(Auth::user()?->role === 'administrator')
-                                        <x-dropdown-link :href="route('normal_users.index')">
-                                            {{ __('ผู้ใช้งานทั่วไป') }}
+                                    @if($isManagerOrAdmin)
+                                        <x-dropdown-link :href="route('users.index')">
+                                            {{ __('ทีม IT') }}
                                         </x-dropdown-link>
                                     @endif
+                                    <x-dropdown-link :href="route('normal_users.index')">
+                                        {{ __('ผู้ใช้งานทั่วไป') }}
+                                    </x-dropdown-link>
                                 </x-slot>
                             </x-dropdown>
                         </div>
                     @endif
 
-                    @if(Auth::user()?->role === 'administrator')
+                    @if($isManagerOrAdmin)
                         <div class="hidden sm:flex sm:items-center">
-                            <x-dropdown align="left" width="48">
+                            <x-dropdown align="left" width="60">
                                 <x-slot name="trigger">
-                                    <button class="inline-flex items-center px-2.5 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150 whitespace-nowrap {{ request()->routeIs('categories.*') || request()->routeIs('slas.*') || request()->routeIs('settings.*') || request()->routeIs('audit_logs.*') ? 'border-b-2 border-indigo-400 text-gray-900 focus:border-indigo-700' : '' }}">
-                                        <span>ตั้งค่าระบบ (Admin)</span>
+                                    <button class="inline-flex items-center px-2.5 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150 whitespace-nowrap {{ request()->routeIs('categories.*') || request()->routeIs('teams.*') || request()->routeIs('holidays.*') || request()->routeIs('companies.*') || request()->routeIs('settings.*') || request()->routeIs('audit_logs.*') || request()->routeIs('backups.*') || request()->routeIs('system_status.*') ? 'border-b-2 border-indigo-400 text-gray-900 focus:border-indigo-700' : '' }}">
+                                        <span>{{ $isAdmin ? 'ตั้งค่าระบบ (Admin)' : 'ตั้งค่าระบบ' }}</span>
                                         <div class="ms-1">
                                             <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                                 <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -70,25 +78,76 @@
                                 </x-slot>
 
                                 <x-slot name="content">
+                                    <!-- Group 1: การจัดการบริการและองค์กร (Service & Organization) -->
+                                    <div class="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                                        <span>บริการและองค์กร</span>
+                                        <span class="text-[10px] font-medium text-indigo-600 lowercase px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-100">Service</span>
+                                    </div>
+
                                     <x-dropdown-link :href="route('companies.index')">
-                                        {{ __('จัดการรายชื่อบริษัท') }}
+                                        <span class="flex items-center gap-2.5">
+                                            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                                            <span>{{ __('จัดการรายชื่อบริษัท') }}</span>
+                                        </span>
                                     </x-dropdown-link>
+
+                                    <x-dropdown-link :href="route('teams.index')">
+                                        <span class="flex items-center gap-2.5">
+                                            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                                            <span>{{ __('จัดการทีมงานและสายงาน') }}</span>
+                                        </span>
+                                    </x-dropdown-link>
+
                                     <x-dropdown-link :href="route('categories.index')">
-                                        {{ __('จัดการหมวดหมู่ปัญหา') }}
+                                        <span class="flex items-center gap-2.5">
+                                            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" /></svg>
+                                            <span>{{ __('จัดการหมวดหมู่ปัญหา') }}</span>
+                                        </span>
                                     </x-dropdown-link>
 
                                     <x-dropdown-link :href="route('holidays.index')">
-                                        {{ __('ตั้งค่าวันหยุด (Holidays)') }}
+                                        <span class="flex items-center gap-2.5">
+                                            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                            <span>{{ __('ตั้งค่าวันหยุด (Holidays)') }}</span>
+                                        </span>
                                     </x-dropdown-link>
-                                    <x-dropdown-link :href="route('settings.index')">
-                                        {{ __('ตั้งค่าระบบ') }}
-                                    </x-dropdown-link>
+
+                                    <!-- Divider -->
+                                    <div class="my-1.5 border-t border-slate-100"></div>
+
+                                    <!-- Section 2: ระบบและความปลอดภัย (System & Security) -->
+                                    <div class="px-3 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                                        <span>ระบบและความปลอดภัย</span>
+                                        <span class="text-[10px] font-medium text-slate-500 lowercase px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200">System</span>
+                                    </div>
+
                                     <x-dropdown-link :href="route('audit_logs.index')">
-                                        {{ __('ประวัติการใช้งาน') }}
+                                        <span class="flex items-center gap-2.5">
+                                            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                                            <span>{{ __('ประวัติการใช้งาน') }}</span>
+                                        </span>
                                     </x-dropdown-link>
-                                    <x-dropdown-link :href="route('backups.index')">
-                                        {{ __('ระบบสำรองข้อมูล (Backup)') }}
-                                    </x-dropdown-link>
+
+                                    @if($isAdmin)
+                                        <x-dropdown-link :href="route('settings.index')">
+                                            <span class="flex items-center gap-2.5">
+                                                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                                <span>{{ __('ตั้งค่าระบบ') }}</span>
+                                            </span>
+                                        </x-dropdown-link>
+                                        <x-dropdown-link :href="route('backups.index')">
+                                            <span class="flex items-center gap-2.5">
+                                                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" /></svg>
+                                                <span>{{ __('ระบบสำรองข้อมูล (Backup)') }}</span>
+                                            </span>
+                                        </x-dropdown-link>
+                                        <x-dropdown-link :href="route('system_status.index')">
+                                            <span class="flex items-center gap-2.5">
+                                                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                                                <span>{{ __('สถานะระบบ (Status)') }}</span>
+                                            </span>
+                                        </x-dropdown-link>
+                                    @endif
                                 </x-slot>
                             </x-dropdown>
                         </div>
@@ -240,7 +299,7 @@
                                         id="sound-tone-select-desktop"
                                         x-model="selectedTone" 
                                         @change="changeTone(selectedTone)"
-                                        class="w-full text-xs border-slate-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 py-1.5 px-2.5 font-medium text-slate-700 bg-slate-50 cursor-pointer truncate"
+                                        class="w-full text-xs border-slate-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 py-1.5 pl-2.5 pr-8 font-medium text-slate-700 bg-slate-50 cursor-pointer truncate"
                                     >
                                         <option value="chime">🔔 กระดิ่งกังวาน 3 โน้ต (ดังชัดเจน - แนะนำ)</option>
                                         <option value="melody">✨ ท่วงทำนอง 4 โน้ต (นุ่มนวล พรีเมียม)</option>
@@ -408,45 +467,59 @@
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
 
-            @if(in_array(Auth::user()?->role, ['manager', 'administrator']))
+            @if($isManagerOrAdmin)
                 <x-responsive-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
                     {{ __('รายงานสถิติ') }}
                 </x-responsive-nav-link>
             @endif
 
-            @if(in_array(Auth::user()?->role, ['manager', 'administrator']))
+            @if($isManagerOrAdmin || $user?->role === 'helpdesk')
                 <div class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">จัดการผู้ใช้งาน</div>
-                <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" class="pl-8">
-                    {{ __('ทีม IT') }}
-                </x-responsive-nav-link>
-                @if(Auth::user()?->role === 'administrator')
-                    <x-responsive-nav-link :href="route('normal_users.index')" :active="request()->routeIs('normal_users.*')" class="pl-8">
-                        {{ __('ผู้ใช้งานทั่วไป') }}
+                @if($isManagerOrAdmin)
+                    <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" class="pl-8">
+                        {{ __('ทีม IT') }}
                     </x-responsive-nav-link>
                 @endif
+                <x-responsive-nav-link :href="route('normal_users.index')" :active="request()->routeIs('normal_users.*')" class="pl-8">
+                    {{ __('ผู้ใช้งานทั่วไป') }}
+                </x-responsive-nav-link>
             @endif
 
-            @if(Auth::user()?->role === 'administrator')
-                <div class="px-4 py-2 mt-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">ตั้งค่าระบบ (Admin)</div>
+            @if($isManagerOrAdmin)
+                <div class="px-4 pt-3 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between border-t border-slate-100 mt-2">
+                    <span>บริการและองค์กร (Service)</span>
+                </div>
                 <x-responsive-nav-link :href="route('companies.index')" :active="request()->routeIs('companies.*')" class="pl-8">
                     {{ __('จัดการรายชื่อบริษัท') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('teams.index')" :active="request()->routeIs('teams.*')" class="pl-8">
+                    {{ __('จัดการทีมงานและสายงาน') }}
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('categories.index')" :active="request()->routeIs('categories.*')" class="pl-8">
                     {{ __('จัดการหมวดหมู่ปัญหา') }}
                 </x-responsive-nav-link>
-
                 <x-responsive-nav-link :href="route('holidays.index')" :active="request()->routeIs('holidays.*')" class="pl-8">
                     {{ __('ตั้งค่าวันหยุด (Holidays)') }}
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('settings.index')" :active="request()->routeIs('settings.*')" class="pl-8">
-                    {{ __('ตั้งค่าระบบ') }}
-                </x-responsive-nav-link>
+
+                <div class="px-4 pt-3 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between border-t border-slate-100 mt-2">
+                    <span>ระบบและความปลอดภัย (System)</span>
+                </div>
                 <x-responsive-nav-link :href="route('audit_logs.index')" :active="request()->routeIs('audit_logs.*')" class="pl-8">
-                    {{ __('ประวัติการใช้งาน') }}
+                    {{ __('ประวัติการใช้งาน (Audit Logs)') }}
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')" class="pl-8">
-                    {{ __('ระบบสำรองข้อมูล (Backup)') }}
-                </x-responsive-nav-link>
+
+                @if($isAdmin)
+                    <x-responsive-nav-link :href="route('settings.index')" :active="request()->routeIs('settings.*')" class="pl-8">
+                        {{ __('ตั้งค่าระบบ (Settings)') }}
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('backups.index')" :active="request()->routeIs('backups.*')" class="pl-8">
+                        {{ __('ระบบสำรองข้อมูล (Backup)') }}
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('system_status.index')" :active="request()->routeIs('system_status.*')" class="pl-8">
+                        {{ __('สถานะระบบ (System Status)') }}
+                    </x-responsive-nav-link>
+                @endif
             @endif
         </div>
 
@@ -516,7 +589,7 @@
                     <select
                         x-model="selectedTone"
                         @change="changeTone(selectedTone)"
-                        class="w-full text-xs border-slate-300 rounded-lg py-1.5 px-2 bg-white text-slate-700"
+                        class="w-full text-xs border-slate-300 rounded-lg py-1.5 pl-2.5 pr-8 bg-white text-slate-700 cursor-pointer"
                     >
                         <option value="chime">🔔 กระดิ่งกังวาน 3 โน้ต (ดังชัดเจน)</option>
                         <option value="melody">✨ ท่วงทำนอง 4 โน้ต (พรีเมียม)</option>

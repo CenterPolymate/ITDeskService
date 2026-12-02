@@ -2,12 +2,11 @@ import InputError from '@/Components/InputError';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-export default function Create({ categories = [] }) {
+export default function Create() {
     const user = usePage().props.auth.user;
 
     const { data, setData, post, processing, errors } = useForm({
         title: '',
-        category: '',
         description: '',
         location: '',
         requester_phone: '',
@@ -20,17 +19,6 @@ export default function Create({ categories = [] }) {
 
     const [previews, setPreviews] = useState([]);
     const [fileError, setFileError] = useState('');
-
-    const defaultCategories = [
-        { id: 'Hardware', name: 'อุปกรณ์ Hardware' },
-        { id: 'Software', name: 'โปรแกรม Software' },
-        { id: 'Network', name: 'ระบบ Network' },
-        { id: 'Other', name: 'อื่นๆ' },
-    ];
-
-    const categoryList = categories && categories.length > 0 
-        ? categories 
-        : defaultCategories;
 
     const handleFileChange = (e) => {
         setFileError('');
@@ -113,23 +101,35 @@ export default function Create({ categories = [] }) {
                     <form onSubmit={submit} className="space-y-6 sm:space-y-8">
                         {/* Section 1: User Info */}
                         <div className="bg-white/80 backdrop-blur-xl rounded-3xl p-5 sm:p-8 shadow-sm border border-slate-200/80 group hover:border-indigo-200 transition-colors duration-300">
-                            <div className="flex flex-col md:flex-row gap-6 md:items-center">
-                                <div className="flex items-center gap-5 flex-1">
-                                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-100 to-indigo-100 border border-white shadow-inner flex items-center justify-center text-indigo-600 font-black text-2xl group-hover:scale-105 transition-transform duration-300">
-                                        {user.name ? user.name.charAt(0) : 'U'}
-                                    </div>
-                                    <div>
-                                        <p className="text-xs font-bold text-indigo-600 uppercase tracking-widest mb-1">ผู้แจ้งปัญหา</p>
-                                        <h4 className="text-xl font-bold text-slate-800">{user.name}</h4>
-                                        <p className="text-sm text-slate-500">
-                                            {user.department || 'ไม่ระบุแผนก'} • {user.email}
-                                        </p>
-                                    </div>
+                            {/* Profile Header */}
+                            <div className="flex items-center gap-5 mb-6">
+                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-100 to-indigo-100 border border-white shadow-inner flex items-center justify-center text-indigo-600 font-black text-2xl group-hover:scale-105 transition-transform duration-300 shrink-0">
+                                    {user.name ? user.name.charAt(0) : 'U'}
                                 </div>
-                                <div className="w-full md:w-72">
-                                    <label htmlFor="requester_phone" className="block font-bold text-sm text-slate-700 mb-2">
-                                        เบอร์โทรติดต่อกลับ <span className="text-rose-500">*</span>
-                                    </label>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-xs font-bold text-indigo-600 uppercase tracking-widest mb-1">ผู้แจ้งปัญหา</p>
+                                    <h4 className="text-xl font-bold text-slate-800 truncate">{user.name}</h4>
+                                    <p className="text-sm text-slate-500 truncate">
+                                        {user.department || 'ไม่ระบุแผนก'} • {user.email}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Contact & On Behalf Grid */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100 items-start">
+                                <div>
+                                    <div className="flex items-center justify-between mb-2 h-5">
+                                        <label htmlFor="requester_phone" className="block font-bold text-sm text-slate-700">
+                                            เบอร์โทรติดต่อกลับ <span className="text-rose-500">*</span>
+                                        </label>
+                                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full transition-colors ${
+                                            data.requester_phone.length === 10
+                                                ? 'text-emerald-700 bg-emerald-100/80 font-mono'
+                                                : 'text-slate-400 bg-slate-100 font-mono'
+                                        }`}>
+                                            {data.requester_phone.length}/10
+                                        </span>
+                                    </div>
                                     <div className="relative">
                                         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                             <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
@@ -138,16 +138,47 @@ export default function Create({ categories = [] }) {
                                         </div>
                                         <input
                                             id="requester_phone"
-                                            type="text"
+                                            type="tel"
+                                            inputMode="numeric"
                                             value={data.requester_phone}
-                                            onChange={(e) => setData('requester_phone', e.target.value)}
+                                            onChange={(e) => {
+                                                const numericOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                                setData('requester_phone', numericOnly);
+                                            }}
                                             required
-                                            pattern="^0[0-9]{1,2}-?[0-9]{3}-?[0-9]{4}$"
-                                            placeholder="081-123-4567"
+                                            minLength={10}
+                                            maxLength={10}
+                                            pattern="^0[0-9]{9}$"
+                                            placeholder="0812345678"
+                                            title="กรุณากรอกเบอร์โทรศัพท์ตัวเลข 10 หลัก (เช่น 0812345678)"
                                             className="block w-full pl-12 h-12 py-2.5 bg-slate-50 border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
                                         />
                                     </div>
                                     <InputError message={errors.requester_phone} className="mt-2" />
+                                </div>
+
+                                <div>
+                                    <div className="flex items-center justify-between mb-2 h-5">
+                                        <label htmlFor="actual_user_name" className="block font-bold text-sm text-slate-700">
+                                            แจ้งแทนผู้อื่น <span className="text-slate-400 font-normal text-xs">(ระบุชื่อผู้ใช้งานจริง)</span>
+                                        </label>
+                                    </div>
+                                    <div className="relative">
+                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                            <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                                            </svg>
+                                        </div>
+                                        <input
+                                            id="actual_user_name"
+                                            type="text"
+                                            value={data.actual_user_name}
+                                            onChange={(e) => setData('actual_user_name', e.target.value)}
+                                            placeholder="ปล่อยว่างหากแจ้งให้ตนเอง"
+                                            className="block w-full pl-12 h-12 py-2.5 bg-slate-50 border-slate-200 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
+                                        />
+                                    </div>
+                                    <InputError message={errors.actual_user_name} className="mt-2" />
                                 </div>
                             </div>
                         </div>
@@ -163,54 +194,38 @@ export default function Create({ categories = [] }) {
                                 ข้อมูลอุปกรณ์ / เครื่องจักร
                             </h3>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 items-start">
-                                <div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 items-start">
+                                <div className="md:col-span-2">
                                     <div className="flex items-center justify-between mb-2 h-5">
-                                        <label htmlFor="actual_user_name" className="block font-bold text-sm text-slate-700">
-                                            แจ้งแทนผู้อื่น (ระบุชื่อผู้ใช้งานจริง)
+                                        <label htmlFor="machine_name" className="block font-bold text-sm text-slate-700">
+                                            ชื่ออุปกรณ์
                                         </label>
                                     </div>
                                     <input
-                                        id="actual_user_name"
+                                        id="machine_name"
                                         type="text"
-                                        value={data.actual_user_name}
-                                        onChange={(e) => setData('actual_user_name', e.target.value)}
-                                        placeholder="ปล่อยว่างหากแจ้งให้ตนเอง"
+                                        value={data.machine_name}
+                                        onChange={(e) => setData('machine_name', e.target.value)}
+                                        placeholder="เช่น PC-01, Notebook Dell, ปริ้นเตอร์ HP แผนกบัญชี"
                                         className="block w-full h-12 py-2.5 px-4 bg-slate-50 border-slate-200 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
                                     />
-                                    <InputError message={errors.actual_user_name} className="mt-2" />
+                                    <InputError message={errors.machine_name} className="mt-2" />
                                 </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <div className="flex items-center justify-between mb-2 h-5">
-                                            <label htmlFor="machine_name" className="block font-bold text-sm text-slate-700">
-                                                ชื่ออุปกรณ์
-                                            </label>
-                                        </div>
-                                        <input
-                                            id="machine_name"
-                                            type="text"
-                                            value={data.machine_name}
-                                            onChange={(e) => setData('machine_name', e.target.value)}
-                                            placeholder="เช่น PC-01"
-                                            className="block w-full h-12 py-2.5 px-4 bg-slate-50 border-slate-200 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
-                                        />
+                                <div className="md:col-span-1">
+                                    <div className="flex items-center justify-between mb-2 h-5">
+                                        <label htmlFor="machine_code" className="block font-bold text-sm text-slate-700">
+                                            รหัสทรัพย์สิน
+                                        </label>
                                     </div>
-                                    <div>
-                                        <div className="flex items-center justify-between mb-2 h-5">
-                                            <label htmlFor="machine_code" className="block font-bold text-sm text-slate-700">
-                                                รหัสทรัพย์สิน
-                                            </label>
-                                        </div>
-                                        <input
-                                            id="machine_code"
-                                            type="text"
-                                            value={data.machine_code}
-                                            onChange={(e) => setData('machine_code', e.target.value)}
-                                            placeholder="เช่น MCH-01"
-                                            className="block w-full h-12 py-2.5 px-4 bg-slate-50 border-slate-200 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
-                                        />
-                                    </div>
+                                    <input
+                                        id="machine_code"
+                                        type="text"
+                                        value={data.machine_code}
+                                        onChange={(e) => setData('machine_code', e.target.value)}
+                                        placeholder="เช่น MCH-01, IT-2026-001"
+                                        className="block w-full h-12 py-2.5 px-4 bg-slate-50 border-slate-200 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
+                                    />
+                                    <InputError message={errors.machine_code} className="mt-2" />
                                 </div>
                             </div>
 
@@ -283,36 +298,18 @@ export default function Create({ categories = [] }) {
                                 รายละเอียดปัญหา
                             </h3>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 items-start">
-                                <div>
-                                    <div className="flex items-center justify-between mb-2 h-5">
-                                        <label htmlFor="category" className="block font-bold text-sm text-slate-700">
-                                            หมวดหมู่ปัญหา <span className="text-slate-400 font-normal text-xs">(ไม่บังคับ)</span>
-                                        </label>
-                                    </div>
-                                    <select
-                                        id="category"
-                                        value={data.category}
-                                        onChange={(e) => setData('category', e.target.value)}
-                                        className="block w-full h-12 py-2.5 px-4 bg-slate-50 border-slate-200 focus:bg-white focus:border-pink-500 focus:ring-4 focus:ring-pink-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium text-slate-800 leading-normal"
-                                    >
-                                        <option value="">-- ไม่ระบุ (ระบบจะบันทึกเป็น "อื่นๆ" อัตโนมัติ) --</option>
-                                        {categoryList.map((cat) => (
-                                            <option key={cat.id || cat.name} value={cat.name}>
-                                                {cat.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <p className="text-[11px] text-slate-400 mt-1.5">
-                                        หากไม่เลือก ระบบจะบันทึกเป็น "อื่นๆ" ให้อัตโนมัติ
-                                    </p>
-                                    <InputError message={errors.category} className="mt-1" />
+                            <div className="mb-6">
+                                <div className="flex items-center justify-between mb-2 h-5">
+                                    <label htmlFor="location" className="block font-bold text-sm text-slate-700">
+                                        สถานที่ / จุดเกิดปัญหา <span className="text-rose-500">*</span>
+                                    </label>
                                 </div>
-                                <div>
-                                    <div className="flex items-center justify-between mb-2 h-5">
-                                        <label htmlFor="location" className="block font-bold text-sm text-slate-700">
-                                            สถานที่ / จุดเกิดปัญหา <span className="text-rose-500">*</span>
-                                        </label>
+                                <div className="relative">
+                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                        <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                                        </svg>
                                     </div>
                                     <input
                                         id="location"
@@ -320,11 +317,11 @@ export default function Create({ categories = [] }) {
                                         value={data.location}
                                         onChange={(e) => setData('location', e.target.value)}
                                         required
-                                        placeholder="ระบุอาคาร, ชั้น, แผนก หรือโซน"
-                                        className="block w-full h-12 py-2.5 px-4 bg-slate-50 border-slate-200 focus:bg-white focus:border-pink-500 focus:ring-4 focus:ring-pink-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
+                                        placeholder="ระบุอาคาร, ชั้น, แผนก หรือโซนที่เกิดปัญหา (เช่น อาคาร 1 ชั้น 2 แผนกจัดซื้อ)"
+                                        className="block w-full pl-12 h-12 py-2.5 px-4 bg-slate-50 border-slate-200 focus:bg-white focus:border-pink-500 focus:ring-4 focus:ring-pink-500/20 rounded-2xl shadow-sm transition-all duration-300 font-medium placeholder:text-slate-400 leading-normal"
                                     />
-                                    <InputError message={errors.location} className="mt-2" />
                                 </div>
+                                <InputError message={errors.location} className="mt-2" />
                             </div>
 
                             <div className="mb-6">

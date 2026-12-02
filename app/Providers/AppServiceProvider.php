@@ -6,6 +6,7 @@ use App\Models\Setting;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,10 +20,23 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * เมื่อ APP_URL เป็น https ให้สร้างลิงก์ทั้งระบบ (route, asset, Inertia) เป็น https เสมอ
+     * กันปัญหา Mixed Content กรณี Proxy ไม่ได้ส่ง X-Forwarded-Proto มาให้
+     */
+    private function forceHttpsWhenConfigured(): void
+    {
+        if (str_starts_with(strtolower((string) config('app.url')), 'https://')) {
+            URL::forceScheme('https');
+        }
+    }
+
+    /**
      * Bootstrap any application services.
      */
     public function boot(): void
     {
+        $this->forceHttpsWhenConfigured();
+
         Event::listen(
             Login::class,
             function ($event) {
@@ -37,6 +51,19 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
         );
+
+        // โหลดข้อมูล White-Labeling & Corporate Branding ให้ใช้งานร่วมกันทั่วทั้งระบบ
+        try {
+            if (Schema::hasTable('settings')) {
+                $branding = Setting::getBranding();
+                view()->share('branding', $branding);
+                if (! empty($branding['app_name'])) {
+                    config(['app.name' => $branding['app_name']]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // ป้องกันข้อผิดพลาดระหว่างรัน CLI หรือ Migration
+        }
 
         // นำการตั้งค่า SMTP จากฐานข้อมูล (หากมีกำหนดไว้) มาใช้ในระบบส่งอีเมลอัตโนมัติ
         try {
@@ -75,7 +102,8 @@ class AppServiceProvider extends ServiceProvider
             }
 
             // หากไม่มีการระบุ BACKUP_NOTIFICATION_EMAIL ให้ปิด notification ทั้งหมดเพื่อป้องกัน SMTP Error
-            if (empty(env('BACKUP_NOTIFICATION_EMAIL'))) {
+            // (config/backup.php กำหนดช่องทางเป็นค่าว่างเมื่อไม่ได้ตั้ง BACKUP_NOTIFICATION_EMAIL จึงตรวจจาก config แทน env() เพื่อรองรับ config:cache)
+            if (empty(array_filter(config('backup.notifications.notifications', [])))) {
                 config(['backup.notifications.notifications' => []]);
             }
         } catch (\Throwable $e) {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ผูกบัญชี ITDeskService</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite('resources/css/standalone.css')
     <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
@@ -18,7 +18,6 @@
         <div id="alert-message" class="hidden mb-4 p-4 rounded-md"></div>
 
         <form id="login-form">
-            <input type="hidden" id="line_user_id" name="line_user_id">
             
             <div class="mb-4">
                 <label for="email" class="block text-sm font-medium text-gray-700">อีเมล (Email)</label>
@@ -41,15 +40,17 @@
     </div>
 
     <script>
-        const liffId = "{{ env('LINE_LIFF_ID') }}";
+        const liffId = @json($liffId);
 
         async function main() {
             try {
                 await liff.init({ liffId: liffId });
                 
                 if (liff.isLoggedIn()) {
-                    const profile = await liff.getProfile();
-                    document.getElementById('line_user_id').value = profile.userId;
+                    // ต้องเปิดสิทธิ์ openid ให้ LIFF app เพื่อให้ได้ ID Token สำหรับยืนยันตัวตนกับเซิร์ฟเวอร์
+                    if (!liff.getIDToken()) {
+                        throw new Error('LIFF ID Token not available (enable the openid scope)');
+                    }
                     
                     // Show login form
                     document.getElementById('loading').style.display = 'none';
@@ -81,7 +82,7 @@
 
             const email = document.getElementById('email').value;
             const password = document.getElementById('password').value;
-            const lineUserId = document.getElementById('line_user_id').value;
+            const idToken = liff.getIDToken();
 
             try {
                 const response = await fetch('/line/link-account', {
@@ -93,7 +94,7 @@
                     body: JSON.stringify({
                         email: email,
                         password: password,
-                        line_user_id: lineUserId
+                        id_token: idToken
                     })
                 });
 

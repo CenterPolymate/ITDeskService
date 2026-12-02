@@ -5,9 +5,14 @@ const KEY_MAP = {
     name: 'ชื่อ',
     name_th: 'ชื่อ (ไทย)',
     short_name: 'ชื่อย่อ',
+    code: 'รหัสทีม',
     is_active: 'สถานะการใช้งาน',
     status: 'สถานะ',
     description: 'รายละเอียด',
+    manager_name: 'หัวหน้าทีม',
+    manager_id: 'หัวหน้าทีม',
+    member_ids: 'สมาชิกในทีม',
+    team_members_delta: 'สมาชิกในทีม',
     email_domains: 'โดเมนอีเมล',
     role: 'ระดับสิทธิ์',
     company: 'บริษัท',
@@ -24,21 +29,38 @@ const KEY_MAP = {
     smtp_host: 'SMTP Host',
     smtp_port: 'SMTP Port',
     smtp_username: 'SMTP Username / อีเมลผู้ส่ง',
+    smtp_password: 'รหัสผ่าน SMTP',
     smtp_encryption: 'การเข้ารหัส SMTP',
     smtp_from_address: 'อีเมลผู้ส่ง (From Address)',
+    app_name: 'ชื่อระบบ (App Name)',
+    company_name: 'ชื่อองค์กร / บริษัท (Company Name)',
+    support_contact: 'ข้อมูลติดต่อฝ่ายบริการ (Support Contact)',
+    brand_primary_color: 'สีธีมหลัก (Brand Primary Color)',
+    app_logo: 'โลโก้ส่วนหัว (Header Logo)',
+    app_logo_login: 'โลโก้หน้าเข้าสู่ระบบ (Login Logo)',
+    app_favicon: 'ไอคอนเบราว์เซอร์ (Favicon)',
+    sla_alert_enabled: 'สถานะระบบแจ้งเตือน SLA',
+    sla_warning_threshold_minutes: 'ระยะเวลาแจ้งเตือน SLA ล่วงหน้า',
+    audit_log_retention_years: 'ระยะเวลาเก็บ Audit Logs (ปี)',
 };
 
 const ROLE_MAP = {
-    administrator: 'ผู้ดูแลระบบสูงสุด',
-    manager: 'ผู้จัดการ IT',
-    helpdesk: 'ฝ่ายรับเรื่อง (Helpdesk)',
-    team_hardware: 'ช่างฮาร์ดแวร์',
-    team_network: 'ช่างระบบเครือข่าย',
-    team_software: 'โปรแกรมเมอร์/ซอฟต์แวร์',
-    user: 'ผู้ใช้งานทั่วไป',
+    administrator: 'System Administrator (ผู้ดูแลระบบ)',
+    manager: 'IT Service Manager (Tier 3)',
+    technician: 'Technical Specialist (Tier 2)',
+    helpdesk: 'Service Desk Agent (Tier 1)',
+    user: 'End User (ผู้ใช้งานทั่วไป)',
+    manager_software: 'Software Manager (Tier 3)',
+    manager_network_hardware: 'Network & Hardware Manager (Tier 3)',
+    team_hardware: 'Team Hardware (Tier 2)',
+    team_network: 'Team Network (Tier 2)',
+    team_software: 'Team Software (Tier 2)',
 };
 
-const IGNORED_KEYS = ['id', 'created_at', 'updated_at', 'deleted_at', 'email_verified_at', 'remember_token', 'password'];
+const IGNORED_KEYS = [
+    'id', 'created_at', 'updated_at', 'deleted_at', 'email_verified_at', 'remember_token', 'password',
+    'smtp_verified_token', 'remove_app_logo', 'remove_app_logo_login', 'remove_app_favicon'
+];
 
 function getActionBadge(action = '') {
     if (action.includes('impersonate.leave')) {
@@ -71,15 +93,20 @@ function getActionBadge(action = '') {
     return { label: action, className: 'bg-gray-100 text-gray-800' };
 }
 
-function getTargetInfo(targetType = '', targetId = '', targetUser = null, targetCompanyName = null) {
+function getTargetInfo(targetType = '', targetId = '', targetUser = null, targetCompanyName = null, targetTeamName = null) {
     let text = targetType.split('\\').pop() || targetType;
     let isUser = false;
     let isCompany = false;
+    let isTeam = false;
 
     if (targetType.includes('categories')) text = 'หมวดหมู่ปัญหา';
     else if (targetType.includes('companies')) {
         text = 'ข้อมูลบริษัท';
         isCompany = true;
+    }
+    else if (targetType.includes('teams')) {
+        text = 'ทีมงาน / สายงาน';
+        isTeam = true;
     }
     else if (targetType.includes('users')) {
         text = 'ผู้ใช้งาน';
@@ -112,6 +139,7 @@ function getTargetInfo(targetType = '', targetId = '', targetUser = null, target
         displayId,
         targetUser: isUser ? targetUser : null,
         targetCompanyName: isCompany ? targetCompanyName : null,
+        targetTeamName: isTeam ? targetTeamName : null,
     };
 }
 
@@ -199,7 +227,16 @@ function LogChangesDisplay({ log }) {
     }
 
     if (log.changes && typeof log.changes === 'object') {
-        const keys = Object.keys(log.changes).filter((k) => !IGNORED_KEYS.includes(k));
+        const keys = Object.keys(log.changes).filter((k) => {
+            if (IGNORED_KEYS.includes(k)) return false;
+            if (k === 'smtp_password' && (!log.changes[k] || log.changes[k] === 'ว่างเปล่า')) return false;
+            if (log.old_values && Object.prototype.hasOwnProperty.call(log.old_values, k)) {
+                if (String(log.old_values[k]).trim() === String(log.changes[k]).trim()) {
+                    return false;
+                }
+            }
+            return true;
+        });
 
         if (keys.length === 0) {
             return <em className="text-gray-400">ไม่มีการเปลี่ยนแปลงข้อมูลสำคัญ</em>;
@@ -209,6 +246,120 @@ function LogChangesDisplay({ log }) {
             <div className="space-y-2">
                 {keys.map((key) => {
                     const keyLabel = KEY_MAP[key] || key;
+
+                    // 1. Team Members Delta (SOC 2 / ISO 27001 Standard)
+                    if (key === 'team_members_delta' && typeof log.changes[key] === 'object' && log.changes[key] !== null) {
+                        const delta = log.changes[key];
+                        const hasAdded = Array.isArray(delta.added) && delta.added.length > 0;
+                        const hasRemoved = Array.isArray(delta.removed) && delta.removed.length > 0;
+
+                        if (!hasAdded && !hasRemoved) return null;
+
+                        return (
+                            <div key={key} className="text-xs border-b border-gray-100 last:border-0 pb-2 last:pb-0">
+                                <div className="font-bold text-blue-700 mb-1 flex items-center gap-1.5">
+                                    <svg className="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                    </svg>
+                                    สมาชิกในทีม:
+                                </div>
+                                <div className="space-y-1.5 pl-2 border-l-2 border-indigo-200">
+                                    {hasAdded && (
+                                        <div>
+                                            <div className="text-[10px] font-bold text-emerald-700 uppercase flex items-center gap-1 mb-1">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0"></span>
+                                                เพิ่มสมาชิกเข้าทีม (+):
+                                            </div>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {delta.added.map((m) => (
+                                                    <span key={m.id} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20">
+                                                        <span className="font-semibold">{m.name}</span>
+                                                        {m.email && <span className="text-emerald-600/70 font-mono text-[10px]">({m.email})</span>}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {hasRemoved && (
+                                        <div>
+                                            <div className="text-[10px] font-bold text-rose-700 uppercase flex items-center gap-1 mb-1">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block shrink-0"></span>
+                                                นำสมาชิกออกจากทีม (-):
+                                            </div>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {delta.removed.map((m) => (
+                                                    <span key={m.id} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 text-rose-800 ring-1 ring-rose-600/20">
+                                                        <span className="font-semibold">{m.name}</span>
+                                                        {m.email && <span className="text-rose-600/70 font-mono text-[10px]">({m.email})</span>}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    }
+
+                    // 2. Legacy / Fallback member_ids formatting
+                    if (key === 'member_ids') {
+                        const resolvedList = log.legacy_members_resolved || [];
+                        return (
+                            <div key={key} className="text-xs border-b border-gray-100 last:border-0 pb-2 last:pb-0">
+                                <div className="font-bold text-blue-700 mb-1 flex items-center gap-1.5">
+                                    <svg className="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                    </svg>
+                                    สมาชิกในทีม:
+                                </div>
+                                {resolvedList.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1.5 pl-2 border-l-2 border-blue-200">
+                                        {resolvedList.map((m) => (
+                                            <span key={m.id} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-blue-50 text-blue-800 ring-1 ring-blue-600/20">
+                                                <span className="font-semibold">{m.name}</span>
+                                                {m.email && <span className="text-blue-600/70 font-mono text-[10px]">({m.email})</span>}
+                                            </span>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="pl-2 border-l-2 border-gray-200 text-gray-600 font-mono">{formatValue(log.changes[key], key)}</div>
+                                )}
+                            </div>
+                        );
+                    }
+
+                    // 3. Manager ID (Legacy / Resolved)
+                    if (key === 'manager_id') {
+                        const displayNew = log.manager_name_resolved || formatValue(log.changes[key], key);
+                        const hasOld = log.old_values && Object.prototype.hasOwnProperty.call(log.old_values, key);
+                        const displayOld = log.old_manager_name_resolved || (hasOld ? formatValue(log.old_values[key], key) : null);
+
+                        if (hasOld) {
+                            return (
+                                <div key={key} className="text-xs border-b border-gray-100 last:border-0 pb-1.5 last:pb-0">
+                                    <div className="font-bold text-blue-700 mb-0.5">หัวหน้าทีม:</div>
+                                    <div className="pl-2 border-l-2 border-gray-200 space-y-0.5">
+                                        <div>
+                                            <span className="text-gray-400 uppercase text-[10px]">เดิม: </span>
+                                            <span className="text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded font-medium break-all">{displayOld}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-gray-400 uppercase text-[10px]">ใหม่: </span>
+                                            <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium break-all">{displayNew}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        return (
+                            <div key={key} className="text-xs border-b border-gray-100 last:border-0 pb-1 last:pb-0">
+                                <span className="font-semibold text-gray-700">หัวหน้าทีม: </span>
+                                <span className="text-gray-800 font-medium break-all">{displayNew}</span>
+                            </div>
+                        );
+                    }
+
                     const newVal = formatValue(log.changes[key], key);
                     const hasOld = log.old_values && Object.prototype.hasOwnProperty.call(log.old_values, key);
                     const oldVal = hasOld ? formatValue(log.old_values[key], key) : null;
@@ -253,24 +404,48 @@ function LogChangesDisplay({ log }) {
     return <em className="text-gray-400 text-xs">ไม่มีรายละเอียด</em>;
 }
 
-export default function Index({ logs, users = [], filters = {} }) {
+export default function Index({ logs, users = [], available_actions = {}, filters = {} }) {
     const [dateFrom, setDateFrom] = useState(filters.date_from || '');
     const [dateTo, setDateTo] = useState(filters.date_to || '');
     const [userId, setUserId] = useState(filters.user_id || '');
     const [actionFilter, setActionFilter] = useState(filters.action_filter || '');
 
-    const handleSearch = (e) => {
-        e.preventDefault();
+    const applyFilter = (newFilters = {}) => {
+        const nextDateFrom = newFilters.date_from !== undefined ? newFilters.date_from : dateFrom;
+        const nextDateTo = newFilters.date_to !== undefined ? newFilters.date_to : dateTo;
+        const nextUserId = newFilters.user_id !== undefined ? newFilters.user_id : userId;
+        const nextActionFilter = newFilters.action_filter !== undefined ? newFilters.action_filter : actionFilter;
+
         router.get(
             route('audit_logs.index'),
             {
-                date_from: dateFrom,
-                date_to: dateTo,
-                user_id: userId,
-                action_filter: actionFilter,
+                date_from: nextDateFrom || undefined,
+                date_to: nextDateTo || undefined,
+                user_id: nextUserId || undefined,
+                action_filter: nextActionFilter || undefined,
             },
             { preserveState: true }
         );
+    };
+
+    const handleDateFromChange = (val) => {
+        setDateFrom(val);
+        applyFilter({ date_from: val });
+    };
+
+    const handleDateToChange = (val) => {
+        setDateTo(val);
+        applyFilter({ date_to: val });
+    };
+
+    const handleUserIdChange = (val) => {
+        setUserId(val);
+        applyFilter({ user_id: val });
+    };
+
+    const handleActionFilterChange = (val) => {
+        setActionFilter(val);
+        applyFilter({ action_filter: val });
     };
 
     const handleClear = () => {
@@ -278,7 +453,7 @@ export default function Index({ logs, users = [], filters = {} }) {
         setDateTo('');
         setUserId('');
         setActionFilter('');
-        router.get(route('audit_logs.index'));
+        router.get(route('audit_logs.index'), {}, { preserveState: true });
     };
 
     const exportUrl = route('audit_logs.index', {
@@ -316,13 +491,13 @@ export default function Index({ logs, users = [], filters = {} }) {
 
                     {/* Filter Card */}
                     <div className="bg-white shadow-sm sm:rounded-2xl border border-gray-100 p-5">
-                        <form onSubmit={handleSearch} className="flex flex-col md:flex-row md:items-end gap-3">
+                        <form onSubmit={(e) => e.preventDefault()} className="flex flex-col md:flex-row md:items-end gap-3">
                             <div className="w-full md:w-1/4">
                                 <label className="block text-xs font-semibold text-gray-700 mb-1">ตั้งแต่วันที่</label>
                                 <input
                                     type="date"
                                     value={dateFrom}
-                                    onChange={(e) => setDateFrom(e.target.value)}
+                                    onChange={(e) => handleDateFromChange(e.target.value)}
                                     className="w-full border-gray-300 rounded-lg shadow-xs focus:ring-indigo-500 focus:border-indigo-500 text-sm"
                                 />
                             </div>
@@ -332,7 +507,7 @@ export default function Index({ logs, users = [], filters = {} }) {
                                 <input
                                     type="date"
                                     value={dateTo}
-                                    onChange={(e) => setDateTo(e.target.value)}
+                                    onChange={(e) => handleDateToChange(e.target.value)}
                                     className="w-full border-gray-300 rounded-lg shadow-xs focus:ring-indigo-500 focus:border-indigo-500 text-sm"
                                 />
                             </div>
@@ -341,7 +516,7 @@ export default function Index({ logs, users = [], filters = {} }) {
                                 <label className="block text-xs font-semibold text-gray-700 mb-1">ผู้ใช้งาน</label>
                                 <select
                                     value={userId}
-                                    onChange={(e) => setUserId(e.target.value)}
+                                    onChange={(e) => handleUserIdChange(e.target.value)}
                                     className="w-full border-gray-300 rounded-lg shadow-xs focus:ring-indigo-500 focus:border-indigo-500 text-sm"
                                 >
                                     <option value="">ทั้งหมด</option>
@@ -357,31 +532,39 @@ export default function Index({ logs, users = [], filters = {} }) {
                                 <label className="block text-xs font-semibold text-gray-700 mb-1">การกระทำ</label>
                                 <select
                                     value={actionFilter}
-                                    onChange={(e) => setActionFilter(e.target.value)}
+                                    onChange={(e) => handleActionFilterChange(e.target.value)}
                                     className="w-full border-gray-300 rounded-lg shadow-xs focus:ring-indigo-500 focus:border-indigo-500 text-sm"
                                 >
                                     <option value="">ทั้งหมด</option>
-                                    <option value="POST">เพิ่มข้อมูล</option>
-                                    <option value="PUT">แก้ไขข้อมูล</option>
-                                    <option value="DELETE">ลบข้อมูล</option>
-                                    <option value="DEACTIVATE">เปลี่ยนสถานะเป็น Inactive</option>
+                                    {(available_actions?.['POST'] || actionFilter === 'POST') && (
+                                        <option value="POST">เพิ่มข้อมูล</option>
+                                    )}
+                                    {(available_actions?.['PUT'] || actionFilter === 'PUT') && (
+                                        <option value="PUT">แก้ไขข้อมูล</option>
+                                    )}
+                                    {(available_actions?.['DELETE'] || actionFilter === 'DELETE') && (
+                                        <option value="DELETE">ลบข้อมูล</option>
+                                    )}
+                                    {(available_actions?.['DEACTIVATE'] || actionFilter === 'DEACTIVATE') && (
+                                        <option value="DEACTIVATE">เปลี่ยนสถานะเป็น Inactive</option>
+                                    )}
                                 </select>
                             </div>
 
                             <div className="flex gap-2 w-full md:w-auto shrink-0 pt-2 md:pt-0">
-                                <button
-                                    type="submit"
-                                    className="flex-1 md:flex-none inline-flex justify-center items-center px-4 py-2.5 bg-indigo-600 border border-transparent rounded-lg font-bold text-xs text-white uppercase tracking-wider hover:bg-indigo-700 shadow-xs transition"
-                                >
-                                    ค้นหา
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleClear}
-                                    className="flex-1 md:flex-none inline-flex justify-center items-center px-4 py-2.5 bg-white border border-gray-300 rounded-lg font-bold text-xs text-gray-700 uppercase tracking-wider shadow-xs hover:bg-gray-50 transition"
-                                >
-                                    ล้าง
-                                </button>
+                                {(dateFrom || dateTo || userId || actionFilter) && (
+                                    <button
+                                        type="button"
+                                        onClick={handleClear}
+                                        className="flex-1 md:flex-none inline-flex justify-center items-center gap-1.5 px-4 py-2.5 bg-white border border-gray-300 rounded-lg font-bold text-xs text-gray-700 uppercase tracking-wider shadow-xs hover:bg-gray-50 transition cursor-pointer"
+                                        title="ล้างตัวกรองทั้งหมด"
+                                    >
+                                        <svg className="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                        </svg>
+                                        <span>ล้างค่า</span>
+                                    </button>
+                                )}
                                 <a
                                     href={exportUrl}
                                     className="flex-1 md:flex-none inline-flex justify-center items-center gap-1.5 px-4 py-2.5 bg-emerald-600 border border-transparent rounded-lg font-bold text-xs text-white uppercase tracking-wider hover:bg-emerald-700 shadow-xs transition"
@@ -403,7 +586,7 @@ export default function Index({ logs, users = [], filters = {} }) {
                                 <div className="md:hidden divide-y divide-gray-100">
                                     {logs.data.map((log) => {
                                         const badge = getActionBadge(log.action);
-                                        const target = getTargetInfo(log.target_type, log.target_id, log.target_user, log.target_company_name);
+                                        const target = getTargetInfo(log.target_type, log.target_id, log.target_user, log.target_company_name, log.target_team_name);
                                         const createdDate = new Date(log.created_at);
                                         const dateStr = createdDate.toLocaleDateString('th-TH', {
                                             day: 'numeric',
@@ -449,6 +632,10 @@ export default function Index({ logs, users = [], filters = {} }) {
                                                             <span className="text-indigo-600 font-medium ml-1">
                                                                 : {target.targetCompanyName} <span className="text-gray-400 font-mono text-[11px]">#{target.displayId}</span>
                                                             </span>
+                                                        ) : target.targetTeamName ? (
+                                                            <span className="text-indigo-600 font-medium ml-1">
+                                                                : {target.targetTeamName} <span className="text-gray-400 font-mono text-[11px]">#{target.displayId}</span>
+                                                            </span>
                                                         ) : target.displayId ? (
                                                             <span className="text-gray-400 font-mono"> #{target.displayId}</span>
                                                         ) : null}
@@ -481,7 +668,7 @@ export default function Index({ logs, users = [], filters = {} }) {
                                         <tbody className="bg-white divide-y divide-gray-100 text-sm">
                                             {logs.data.map((log) => {
                                                 const badge = getActionBadge(log.action);
-                                                const target = getTargetInfo(log.target_type, log.target_id, log.target_user, log.target_company_name);
+                                                const target = getTargetInfo(log.target_type, log.target_id, log.target_user, log.target_company_name, log.target_team_name);
                                                 const createdDate = new Date(log.created_at);
                                                 const dateStr = createdDate.toLocaleDateString('th-TH', {
                                                     day: 'numeric',
@@ -523,6 +710,10 @@ export default function Index({ logs, users = [], filters = {} }) {
                                                             ) : target.targetCompanyName ? (
                                                                 <span className="text-indigo-600 font-medium text-xs ml-1">
                                                                     : {target.targetCompanyName} <span className="text-gray-400 font-mono text-[11px]">#{target.displayId}</span>
+                                                                </span>
+                                                            ) : target.targetTeamName ? (
+                                                                <span className="text-indigo-600 font-medium text-xs ml-1">
+                                                                    : {target.targetTeamName} <span className="text-gray-400 font-mono text-[11px]">#{target.displayId}</span>
                                                                 </span>
                                                             ) : target.displayId ? (
                                                                 <span className="text-gray-400 font-mono text-xs ml-1">#{target.displayId}</span>

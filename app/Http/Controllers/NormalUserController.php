@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\HelpdeskCase;
+use App\Models\Team;
 use App\Models\User;
+use App\Notifications\PromotedToItStaffNotification;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rule;
@@ -15,16 +21,26 @@ use Inertia\Response;
 
 class NormalUserController extends Controller
 {
-    private function authorizeAdministrator()
+    private function authorizeNormalUserManagers(): void
     {
-        if (! request()->user() || request()->user()->role !== 'administrator') {
+        $user = request()->user();
+        $allowed = ['administrator', 'helpdesk', 'manager', 'manager_software', 'manager_network_hardware'];
+        if (! $user || ! in_array($user->role, $allowed, true)) {
             abort(403, 'Unauthorized action.');
+        }
+    }
+
+    private function authorizeAdministratorOnly(): void
+    {
+        $user = request()->user();
+        if (! $user || $user->role !== 'administrator') {
+            abort(403, 'Unauthorized action. Only administrators can perform this action.');
         }
     }
 
     public function index(Request $request): Response
     {
-        $this->authorizeAdministrator();
+        $this->authorizeNormalUserManagers();
 
         $query = User::where('role', 'user');
 
@@ -59,8 +75,18 @@ class NormalUserController extends Controller
 
         $users = $query->orderBy($sort, $direction)->paginate(10)->appends($request->query());
 
+        $baseUsers = User::where('role', 'user');
+        $availableStatuses = [
+            '1' => (clone $baseUsers)->where('is_active', true)->whereNotNull('email_verified_at')->exists(),
+            'unverified' => (clone $baseUsers)->where('is_active', true)->whereNull('email_verified_at')->exists(),
+            '0' => (clone $baseUsers)->where('is_active', false)->exists(),
+        ];
+
         return Inertia::render('NormalUsers/Index', [
             'users' => $users,
+            'available_statuses' => $availableStatuses,
+            'promotable_roles' => collect($this->promotableRoles($request->user()))->map(fn ($r) => ['value' => $r, 'label' => self::ROLE_LABELS[$r]])->values(),
+            'promotable_teams' => $this->promotableTeams($request->user()),
             'filters' => [
                 'search' => $request->search,
                 'status_filter' => $request->status_filter,
@@ -72,7 +98,7 @@ class NormalUserController extends Controller
 
     public function create(): Response
     {
-        $this->authorizeAdministrator();
+        $this->authorizeAdministratorOnly();
         $companies = Company::with('departments')->where('is_active', true)->orderBy('name')->get();
 
         return Inertia::render('NormalUsers/Create', [
@@ -82,7 +108,7 @@ class NormalUserController extends Controller
 
     public function store(Request $request)
     {
-        $this->authorizeAdministrator();
+        $this->authorizeAdministratorOnly();
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -109,7 +135,7 @@ class NormalUserController extends Controller
 
     public function edit(User $normal_user): Response
     {
-        $this->authorizeAdministrator();
+        $this->authorizeAdministratorOnly();
         if ($normal_user->role !== 'user') {
             abort(404);
         }
@@ -124,7 +150,7 @@ class NormalUserController extends Controller
 
     public function update(Request $request, User $normal_user)
     {
-        $this->authorizeAdministrator();
+        $this->authorizeAdministratorOnly();
         if ($normal_user->role !== 'user') {
             abort(404);
         }
@@ -135,7 +161,7 @@ class NormalUserController extends Controller
             'company' => ['required', 'string', 'exists:companies,name'],
             'department' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:20'],
-            'role' => ['required', 'string', Rule::in(['user', 'helpdesk', 'team_hardware', 'team_network', 'team_software', 'manager', 'administrator'])],
+            'role' => ['required', 'string', Rule::in(['user', 'helpdesk', 'technician', 'team_hardware', 'team_network', 'team_software', 'manager', 'manager_software', 'manager_network_hardware', 'administrator'])],
         ];
 
         if ($request->filled('password')) {
@@ -143,6 +169,10 @@ class NormalUserController extends Controller
         }
 
         $request->validate($rules);
+
+        if ($request->role === 'administrator' && request()->user()->role !== 'administrator') {
+            abort(403, 'Unauthorized action: only administrators can grant administrator role.');
+        }
 
         $updateData = [
             'name' => $request->name,
@@ -165,7 +195,8 @@ class NormalUserController extends Controller
 
     public function destroy(User $normal_user)
     {
-        $this->authorizeAdministrator();
+        // การลบ/ระงับบัญชีผู้ใช้ทั่วไปสงวนไว้เฉพาะ Administrator (Helpdesk/Manager ส่งลิงก์รีเซ็ตรหัสผ่านได้อย่างเดียว)
+        $this->authorizeAdministratorOnly();
         if ($normal_user->role !== 'user') {
             abort(404);
         }
@@ -185,7 +216,7 @@ class NormalUserController extends Controller
 
     public function import(Request $request): RedirectResponse
     {
-        $this->authorizeAdministrator();
+        $this->authorizeAdministratorOnly();
         $request->validate([
             'csv_file' => ['required', 'file', 'max:2048', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! in_array(strtolower($value->getClientOriginalExtension()), ['csv', 'txt'], true)) {
@@ -289,7 +320,7 @@ class NormalUserController extends Controller
 
     public function forceResetPassword(User $normal_user)
     {
-        $this->authorizeAdministrator();
+        $this->authorizeNormalUserManagers();
         if ($normal_user->role !== 'user') {
             abort(404);
         }
@@ -305,9 +336,103 @@ class NormalUserController extends Controller
         return back()->with('error', 'ไม่สามารถส่งลิงก์ตั้งรหัสผ่านใหม่ได้ โปรดลองอีกครั้ง');
     }
 
+    private const ROLE_LABELS = [
+        'helpdesk' => 'Helpdesk (Tier 1)',
+        'technician' => 'ช่างเทคนิค (Tier 2)',
+        'manager' => 'หัวหน้างาน (Tier 3)',
+        'administrator' => 'ผู้ดูแลระบบ',
+    ];
+
+    /**
+     * บทบาทที่ผู้ใช้งานปัจจุบันเลื่อนขั้นให้ได้ (Manager ห้ามมอบ manager/administrator)
+     *
+     * @return array<int, string>
+     */
+    private function promotableRoles(User $actor): array
+    {
+        return $actor->isAdministrator()
+            ? ['helpdesk', 'technician', 'manager', 'administrator']
+            : ['helpdesk', 'technician'];
+    }
+
+    /**
+     * ทีมที่เลือกได้ตอนเลื่อนเป็นช่าง: Administrator เลือกได้ทุกทีม, Manager เฉพาะทีมที่ตนกำกับดูแล
+     */
+    private function promotableTeams(User $actor): Collection
+    {
+        $query = Team::where('is_active', true)->orderBy('name');
+
+        if (! $actor->isAdministrator()) {
+            $query->where('manager_id', $actor->id);
+        }
+
+        return $query->get(['id', 'name']);
+    }
+
+    public function promote(Request $request, User $normal_user): RedirectResponse
+    {
+        $actor = $request->user();
+        if (! $actor || (! $actor->isAdministrator() && ! $actor->isManager())) {
+            abort(403, 'เฉพาะผู้ดูแลระบบและหัวหน้างานเท่านั้นที่เลื่อนขั้นผู้ใช้งานได้');
+        }
+
+        if ($normal_user->role !== 'user') {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'role' => ['required', 'string', Rule::in($this->promotableRoles($actor))],
+            'team_id' => ['required_if:role,technician', 'nullable', 'integer', Rule::in($this->promotableTeams($actor)->pluck('id')->all())],
+        ], [
+            'role.in' => 'คุณไม่มีสิทธิ์เลื่อนขั้นเป็นบทบาทนี้',
+            'team_id.required_if' => 'กรุณาเลือกทีมที่สังกัดสำหรับช่างเทคนิค',
+            'team_id.in' => 'เลือกได้เฉพาะทีมที่คุณกำกับดูแล',
+        ]);
+
+        if (! $normal_user->is_active || $normal_user->email_verified_at === null) {
+            return back()->with('error', 'เลื่อนขั้นได้เฉพาะบัญชีที่เปิดใช้งานและยืนยันอีเมลแล้วเท่านั้น');
+        }
+
+        // Separation of Duties: ห้ามเลื่อนขั้นหากผู้ใช้มีใบงานที่ตนเองแจ้งซ่อมค้างอยู่
+        $hasOpenTickets = HelpdeskCase::where(function ($q) use ($normal_user) {
+            $q->where('user_id', $normal_user->id)->orWhere('requester_email', $normal_user->email);
+        })->whereNotIn('status', ['closed', 'cancelled'])->exists();
+
+        if ($hasOpenTickets) {
+            return back()->with('error', 'ไม่สามารถเลื่อนขั้นได้ เนื่องจากผู้ใช้นี้มีใบงานที่แจ้งซ่อมค้างอยู่ กรุณารอให้ใบงานปิดหรือยกเลิกก่อน');
+        }
+
+        $team = $validated['role'] === 'technician' ? Team::find($validated['team_id']) : null;
+
+        DB::transaction(function () use ($normal_user, $validated, $team, $actor): void {
+            $normal_user->update(['role' => $validated['role']]);
+
+            if ($team) {
+                $team->members()->syncWithoutDetaching([$normal_user->id => ['role_in_team' => 'member']]);
+            }
+
+            AuditLog::create([
+                'user_id' => session('impersonated_by') ?: $actor->id,
+                'action' => 'PROMOTE',
+                'target_type' => 'normal_users.promote',
+                'target_id' => $normal_user->id,
+                'changes' => [
+                    'role' => $validated['role'],
+                    'team' => $team?->name,
+                    'action_note' => 'เลื่อนขั้นผู้ใช้ทั่วไปเป็นทีมงาน IT',
+                ],
+                'old_values' => ['role' => 'user'],
+            ]);
+        });
+
+        $normal_user->notify(new PromotedToItStaffNotification(self::ROLE_LABELS[$validated['role']], $team?->name));
+
+        return back()->with('success', 'เลื่อนขั้น '.$normal_user->name.' เป็น '.self::ROLE_LABELS[$validated['role']].' เรียบร้อยแล้ว');
+    }
+
     public function export(Request $request)
     {
-        $this->authorizeAdministrator();
+        $this->authorizeAdministratorOnly();
 
         $query = User::where('role', 'user');
 

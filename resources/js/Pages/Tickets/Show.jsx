@@ -4,6 +4,8 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import {
     sendBrowserNotification,
+    markTicketAsViewed,
+    dismissToastByTicketId,
 } from '@/Utils/webNotification';
 
 // Format Date to Thai standard
@@ -37,20 +39,102 @@ function formatThaiDateOnly(dateStr) {
     }
 }
 
-export default function Show({ ticket }) {
+export default function Show({ ticket, categories = [], teams = [] }) {
     const user = usePage().props.auth.user;
     const flash = usePage().props.flash || {};
+
+    const availableTeams = teams && teams.length > 0 ? teams : [
+        { id: 1, code: 'HW', name: 'Hardware' },
+        { id: 2, code: 'NET', name: 'Network' },
+        { id: 3, code: 'SW', name: 'Software' },
+    ];
+
+    // Helper to intelligently resolve the team that handled Task 1
+    const getTask1DefaultTeam = () => {
+        if (!ticket) return '';
+
+        // 1. Check ticket.escalated_to_team (exact name, code, case-insensitive, or legacy role)
+        if (ticket.escalated_to_team) {
+            const raw = String(ticket.escalated_to_team).trim();
+
+            // Direct exact match by name
+            const exactName = availableTeams.find((t) => t.name === raw);
+            if (exactName) return exactName.name;
+
+            // Direct exact match by code (e.g. 'HW' -> 'Hardware')
+            const exactCode = availableTeams.find((t) => t.code === raw);
+            if (exactCode) return exactCode.name;
+
+            // Case-insensitive match by name or code
+            const ciMatch = availableTeams.find(
+                (t) => t.name.toLowerCase() === raw.toLowerCase() || t.code.toLowerCase() === raw.toLowerCase()
+            );
+            if (ciMatch) return ciMatch.name;
+
+            // Legacy role mapping (e.g. 'team_hardware' -> 'Hardware')
+            const legacyMap = {
+                team_hardware: 'Hardware',
+                team_network: 'Network',
+                team_software: 'Software',
+            };
+            const mappedRole = legacyMap[raw.toLowerCase()];
+            if (mappedRole) {
+                const legacyMatch = availableTeams.find(
+                    (t) => t.name.toLowerCase() === mappedRole.toLowerCase() || t.code.toLowerCase() === mappedRole.toLowerCase()
+                );
+                if (legacyMatch) return legacyMatch.name;
+            }
+        }
+
+        // 2. Fallback: Find team from the technician who resolved, worked on, or analyzed Task 1
+        const tech = ticket.resolved_by || ticket.in_progress_by || ticket.analyzing_by || ticket.assigned_by;
+        if (tech) {
+            // Check tech's teams relationship
+            if (Array.isArray(tech.teams) && tech.teams.length > 0) {
+                const teamMatch = availableTeams.find((t) =>
+                    tech.teams.some((tt) => tt.id === t.id || tt.name === t.name || tt.code === t.code)
+                );
+                if (teamMatch) return teamMatch.name;
+            }
+
+            // Check tech's legacy role
+            if (tech.role) {
+                const legacyMap = {
+                    team_hardware: 'Hardware',
+                    team_network: 'Network',
+                    team_software: 'Software',
+                };
+                const mappedRole = legacyMap[tech.role];
+                if (mappedRole) {
+                    const legacyMatch = availableTeams.find(
+                        (t) => t.name.toLowerCase() === mappedRole.toLowerCase()
+                    );
+                    if (legacyMatch) return legacyMatch.name;
+                }
+            }
+        }
+
+        return '';
+    };
+
+    const defaultTask1Team = getTask1DefaultTeam();
 
     // Determine permissions
     const isRequester = user.email === ticket.requester_email;
     const isHelpdesk = user.role === 'helpdesk';
     const isManager = typeof user.role === 'string' && user.role.includes('manager');
-    const isTier2 = typeof user.role === 'string' && ['team_hardware', 'team_network', 'team_software'].includes(user.role);
+    const isTier2 = (typeof user.role === 'string' && ['team_hardware', 'team_network', 'team_software', 'technician'].includes(user.role)) ||
+        (Array.isArray(user.teams) && user.teams.length > 0);
 
     let isAssignedTeam = false;
-    if (ticket.escalated_to_team && user.role && user.role.startsWith('team_')) {
-        const teamMap = { team_hardware: 'Hardware', team_network: 'Network', team_software: 'Software' };
-        if (teamMap[user.role] === ticket.escalated_to_team) {
+    if (ticket.escalated_to_team) {
+        if (user.role && user.role.startsWith('team_')) {
+            const teamMap = { team_hardware: 'Hardware', team_network: 'Network', team_software: 'Software' };
+            if (teamMap[user.role] === ticket.escalated_to_team) {
+                isAssignedTeam = true;
+            }
+        }
+        if (Array.isArray(user.teams) && user.teams.some(t => t.name === ticket.escalated_to_team || t.code === ticket.escalated_to_team)) {
             isAssignedTeam = true;
         }
     }
@@ -58,13 +142,30 @@ export default function Show({ ticket }) {
         isAssignedTeam = true;
     }
 
+    const isTask2Active = Boolean(ticket.requires_preventive_measure) &&
+        ['in_progress', 'pending_review'].includes(ticket.preventive_measure);
+
+    const isRevertingOrCancellingTask2 = Boolean(
+        ticket.requires_preventive_measure === true ||
+        ticket.pcar_no ||
+        ['assigned', 'in_progress', 'pending_review', 'done', 'cancelled'].includes(ticket.preventive_measure)
+    );
+
     const canStartTask2 = isTier2 && (!ticket.escalated_to_team || isAssignedTeam);
 
-    const canEditNotes = (isAssignedTeam || (user.role === 'helpdesk' && !ticket.escalated_to_team)) &&
-        ['in_progress', 'resolved'].includes(ticket.status);
+    const canEditNotes = (
+        isAssignedTeam ||
+        user.role === 'helpdesk' ||
+        user.role === 'administrator' ||
+        isManager
+    ) && (
+        ['in_progress', 'resolved'].includes(ticket.status) ||
+        (ticket.status === 'closed' && isTask2Active)
+    );
 
-    const canTriage = (isHelpdesk || isManager) && (
+    const canTriage = (isHelpdesk || isManager || user.role === 'administrator') && (
         ['pending', 'assigned'].includes(ticket.status) ||
+        ((isManager || user.role === 'administrator') && !['resolved', 'approved', 'closed', 'cancelled'].includes(ticket.status)) ||
         (!ticket.escalated_to_team && !['resolved', 'approved', 'closed', 'cancelled'].includes(ticket.status))
     );
 
@@ -81,6 +182,14 @@ export default function Show({ ticket }) {
         }, 15000);
         return () => clearInterval(interval);
     }, []);
+
+    // Mark ticket as viewed immediately and dismiss any active toast for it
+    useEffect(() => {
+        if (ticket?.id) {
+            markTicketAsViewed(ticket.id, user?.id);
+            dismissToastByTicketId(ticket.id);
+        }
+    }, [ticket?.id, user?.id]);
 
     // Watch for new incoming comments from other users and notify
     useEffect(() => {
@@ -103,8 +212,13 @@ export default function Show({ ticket }) {
                 sendBrowserNotification(`💬 ข้อความใหม่จาก ${senderName} [${ticket.ticket_no}]`, {
                     body: lastComment.message || (lastComment.attachment_path ? '📎 ส่งไฟล์รูปภาพแนบ' : 'มีข้อความใหม่'),
                     tag: `comment-${lastComment.id}`,
+                    ticket_no: ticket.ticket_no,
+                    type: 'chat',
                     onClick: () => {
                         window.focus();
+                        if (commentsContainerRef.current) {
+                            commentsContainerRef.current.scrollTop = commentsContainerRef.current.scrollHeight;
+                        }
                     },
                 });
             }
@@ -116,6 +230,8 @@ export default function Show({ ticket }) {
             sendBrowserNotification(`📌 ใบงาน #${ticket.ticket_no} เปลี่ยนสถานะ`, {
                 body: `สถานะปัจจุบัน: ${ticket.status_label || ticket.status}`,
                 tag: `status-${ticket.id}-${ticket.status}`,
+                ticket_no: ticket.ticket_no,
+                type: ticket.status === 'resolved' ? 'resolved' : (ticket.priority === 'urgent' ? 'urgent' : 'info'),
                 onClick: () => {
                     window.focus();
                 },
@@ -186,6 +302,7 @@ export default function Show({ ticket }) {
     const [showCsatModal, setShowCsatModal] = useState(false);
     const [showHandoverModal, setShowHandoverModal] = useState(false);
     const [isSavingNotes, setIsSavingNotes] = useState(false);
+    const [isStartingAnalyzing, setIsStartingAnalyzing] = useState(false);
     const [csatRating, setCsatRating] = useState(5);
     const [csatHover, setCsatHover] = useState(0);
     const [csatFeedback, setCsatFeedback] = useState('');
@@ -193,11 +310,49 @@ export default function Show({ ticket }) {
     const [cancelReason, setCancelReason] = useState('');
     const [previewImage, setPreviewImage] = useState(null);
 
+    const defaultCategories = [
+        { id: 'Hardware', name: 'อุปกรณ์ Hardware' },
+        { id: 'Software', name: 'โปรแกรม Software' },
+        { id: 'Network', name: 'ระบบ Network' },
+    ];
+    const rawCategories = categories && categories.length > 0 ? categories : defaultCategories;
+    const filteredCategories = rawCategories.filter((cat) => {
+        const n = (cat.name || '').trim().toLowerCase();
+        return n !== 'other' && n !== 'อื่นๆ' && n !== 'อื่น ๆ';
+    });
+
+    const isStandardCategory = ticket.status !== 'pending' &&
+        ticket.category &&
+        filteredCategories.some((c) => c.name === ticket.category);
+
+    const isCustomCategory = ticket.status !== 'pending' &&
+        ticket.category &&
+        ticket.category !== 'Other' &&
+        ticket.category !== 'อื่นๆ' &&
+        ticket.category !== 'อื่น ๆ' &&
+        !isStandardCategory;
+
+    const [selectedCategory, setSelectedCategory] = useState(
+        isStandardCategory ? ticket.category : (isCustomCategory ? 'other' : '')
+    );
+    const [customCategory, setCustomCategory] = useState(
+        isCustomCategory ? ticket.category : ''
+    );
+
     // Triage Form
-    const { data: triageData, setData: setTriageData, put: putTriage, processing: triageProcessing } = useForm({
+    const { data: triageData, setData: setTriageData, put: putTriage, processing: triageProcessing, errors: triageErrors } = useForm({
+        category: isStandardCategory ? ticket.category : (isCustomCategory ? ticket.category : ''),
         priority: ticket.status !== 'pending' ? (ticket.priority || '') : '',
         escalated_to_team: ticket.status !== 'pending' ? (ticket.escalated_to_team || 'None') : '',
     });
+
+    useEffect(() => {
+        if (selectedCategory === 'other') {
+            setTriageData('category', customCategory);
+        } else {
+            setTriageData('category', selectedCategory);
+        }
+    }, [selectedCategory, customCategory]);
 
     const submitTriage = (e) => {
         e.preventDefault();
@@ -259,12 +414,34 @@ export default function Show({ ticket }) {
         );
     };
 
+    const handleStartAnalyzing = () => {
+        setIsStartingAnalyzing(true);
+        router.put(
+            route('tickets.updateStatus', ticket.id),
+            { action: 'start_analyzing' },
+            {
+                preserveScroll: true,
+                onFinish: () => setIsStartingAnalyzing(false),
+            }
+        );
+    };
+
     // Manager Review Form
-    const { data: managerData, setData: setManagerData, put: putManager, processing: managerProcessing } = useForm({
+    const { data: managerData, setData: setManagerData, put: putManager, processing: managerProcessing, errors: managerErrors } = useForm({
         action: 'close',
         requires_preventive_measure: ticket.requires_preventive_measure === true ? '1' : (ticket.requires_preventive_measure === false ? '0' : ''),
-        escalated_to_team: ticket.escalated_to_team || '',
+        escalated_to_team: defaultTask1Team || ticket.escalated_to_team || '',
+        pcar_cancellation_reason: ticket.pcar_cancellation_reason || '',
     });
+
+    useEffect(() => {
+        setManagerData({
+            action: 'close',
+            requires_preventive_measure: ticket.requires_preventive_measure === true ? '1' : (ticket.requires_preventive_measure === false ? '0' : ''),
+            escalated_to_team: ticket.escalated_to_team || defaultTask1Team || '',
+            pcar_cancellation_reason: ticket.pcar_cancellation_reason || '',
+        });
+    }, [ticket.id, ticket.requires_preventive_measure, ticket.preventive_measure, ticket.pcar_no, ticket.escalated_to_team]);
 
     // Task 2: Preventive Action Form
     const initialSpecific = Array.isArray(ticket.preventive_measure_specific) && ticket.preventive_measure_specific.length > 0
@@ -336,8 +513,17 @@ export default function Show({ ticket }) {
                                     ใบแจ้งซ่อม #{ticket.ticket_no}
                                 </h2>
                                 {user.role !== 'user' && ticket.pcar_no && (
-                                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-800 border border-teal-200">
-                                        PCAR #{ticket.pcar_no}
+                                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                                        ticket.preventive_measure === 'cancelled'
+                                            ? 'bg-rose-50 text-rose-700 border border-rose-200 line-through'
+                                            : 'bg-teal-100 text-teal-800 border border-teal-200'
+                                    }`}>
+                                        PCAR #{ticket.pcar_no} {ticket.preventive_measure === 'cancelled' ? '(ยกเลิก)' : ''}
+                                    </span>
+                                )}
+                                {user.role !== 'user' && ticket.requires_preventive_measure === true && !ticket.pcar_no && (
+                                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                        Task 2: รอช่างกดเริ่มงาน
                                     </span>
                                 )}
                             </div>
@@ -559,11 +745,11 @@ export default function Show({ ticket }) {
                                         {ticket.attachments.map((att, idx) => (
                                             <div
                                                 key={idx}
-                                                onClick={() => setPreviewImage(`/storage/${att.file_path}`)}
+                                                onClick={() => setPreviewImage(att.url)}
                                                 className="cursor-pointer group relative border-2 border-slate-100 rounded-2xl overflow-hidden bg-slate-50 p-1.5 shadow-sm hover:shadow-md transition"
                                             >
                                                 <img
-                                                    src={`/storage/${att.file_path}`}
+                                                    src={att.url}
                                                     alt="Evidence"
                                                     className="w-32 h-32 sm:w-40 sm:h-40 object-cover rounded-xl group-hover:scale-105 transition-transform duration-300"
                                                 />
@@ -655,12 +841,13 @@ export default function Show({ ticket }) {
                                                 แก้ไขบันทึกการซ่อม (Inline Edit)
                                             </h4>
                                             <form onSubmit={submitNotes} className="space-y-4">
-                                                {ticket.root_cause_detail && (
+                                                {(ticket.root_cause_detail || isTask2Active) && (
                                                     <div className="space-y-3">
                                                         <div className="flex items-center gap-3">
                                                             <label className="w-20 text-xs font-bold text-slate-700 shrink-0">ทำไม 1 :</label>
                                                             <input
                                                                 type="text"
+                                                                maxLength={5000}
                                                                 value={notesData.why_1}
                                                                 onChange={(e) => setNotesData('why_1', e.target.value)}
                                                                 className="flex-1 rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -670,6 +857,7 @@ export default function Show({ ticket }) {
                                                             <label className="w-20 text-xs font-bold text-slate-700 shrink-0">ทำไม 2 :</label>
                                                             <input
                                                                 type="text"
+                                                                maxLength={5000}
                                                                 value={notesData.why_2}
                                                                 onChange={(e) => setNotesData('why_2', e.target.value)}
                                                                 className="flex-1 rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -679,6 +867,7 @@ export default function Show({ ticket }) {
                                                             <label className="w-20 text-xs font-bold text-slate-700 shrink-0">ทำไม 3 :</label>
                                                             <input
                                                                 type="text"
+                                                                maxLength={5000}
                                                                 value={notesData.why_3}
                                                                 onChange={(e) => setNotesData('why_3', e.target.value)}
                                                                 className="flex-1 rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -689,10 +878,12 @@ export default function Show({ ticket }) {
                                                             <textarea
                                                                 rows={3}
                                                                 required
+                                                                maxLength={255}
                                                                 value={notesData.root_cause_detail}
                                                                 onChange={(e) => setNotesData('root_cause_detail', e.target.value)}
                                                                 className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
                                                             />
+                                                            <p className="mt-1 text-right text-[11px] text-slate-500">{notesData.root_cause_detail.length}/255 ตัวอักษร</p>
                                                         </div>
                                                     </div>
                                                 )}
@@ -703,6 +894,7 @@ export default function Show({ ticket }) {
                                                     </label>
                                                     <textarea
                                                         rows={3}
+                                                        maxLength={5000}
                                                         value={notesData.resolution_notes}
                                                         onChange={(e) => setNotesData('resolution_notes', e.target.value)}
                                                         className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -748,10 +940,21 @@ export default function Show({ ticket }) {
                                         </p>
                                         <button
                                             type="button"
-                                            onClick={() => router.put(route('tickets.updateStatus', ticket.id), { action: 'start_analyzing' })}
-                                            className="px-8 py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-2xl shadow-md transition-all duration-200"
+                                            disabled={isStartingAnalyzing}
+                                            onClick={handleStartAnalyzing}
+                                            className="px-8 py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-400 text-white font-bold rounded-2xl shadow-md transition-all duration-200 inline-flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                                         >
-                                            🔍 เริ่มดำเนินการสืบสภาพ
+                                            {isStartingAnalyzing ? (
+                                                <>
+                                                    <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                                                    </svg>
+                                                    กำลังเริ่มดำเนินการ...
+                                                </>
+                                            ) : (
+                                                <>🔍 เริ่มดำเนินการสืบสภาพ</>
+                                            )}
                                         </button>
                                     </div>
                                 )}
@@ -765,6 +968,21 @@ export default function Show({ ticket }) {
                                         }}
                                         className="space-y-4"
                                     >
+                                        {/* Investigator Info Banner */}
+                                        <div className="flex items-center gap-2.5 p-3.5 bg-purple-50 border border-purple-200 text-purple-900 rounded-2xl text-xs sm:text-sm font-semibold">
+                                            <span className="p-1.5 bg-purple-200/80 rounded-lg text-purple-800 text-base shrink-0">🔍</span>
+                                            <div>
+                                                <p className="font-bold text-purple-950">
+                                                    ผู้รับผิดชอบการสืบสภาพ: {ticket.analyzing_by?.name || ticket.analyzingBy?.name || 'ช่างผู้รับมอบหมาย'}
+                                                </p>
+                                                {ticket.analyzing_at && (
+                                                    <p className="text-[11px] text-purple-700 mt-0.5 font-normal">
+                                                        เริ่มดำเนินการเมื่อ: {formatThaiDateTime(ticket.analyzing_at)}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+
                                         <div className="p-4 bg-purple-50/50 rounded-2xl border border-purple-100 space-y-3">
                                             <h4 className="font-bold text-purple-900 text-sm border-b border-purple-200 pb-2">
                                                 การวิเคราะห์หาสาเหตุ (Why-Why Analysis)
@@ -773,6 +991,7 @@ export default function Show({ ticket }) {
                                                 <label className="w-16 font-bold text-slate-700 text-xs shrink-0">ทำไม 1 :</label>
                                                 <input
                                                     type="text"
+                                                    maxLength={5000}
                                                     value={analysisData.why_1}
                                                     onChange={(e) => setAnalysisData('why_1', e.target.value)}
                                                     placeholder="เกิดอะไรขึ้น..."
@@ -783,6 +1002,7 @@ export default function Show({ ticket }) {
                                                 <label className="w-16 font-bold text-slate-700 text-xs shrink-0">ทำไม 2 :</label>
                                                 <input
                                                     type="text"
+                                                    maxLength={5000}
                                                     value={analysisData.why_2}
                                                     onChange={(e) => setAnalysisData('why_2', e.target.value)}
                                                     placeholder="ทำไมจึงเกิดสิ่งนั้น..."
@@ -793,6 +1013,7 @@ export default function Show({ ticket }) {
                                                 <label className="w-16 font-bold text-slate-700 text-xs shrink-0">ทำไม 3 :</label>
                                                 <input
                                                     type="text"
+                                                    maxLength={5000}
                                                     value={analysisData.why_3}
                                                     onChange={(e) => setAnalysisData('why_3', e.target.value)}
                                                     placeholder="ทำไมจึงเป็นเช่นนั้น..."
@@ -806,11 +1027,13 @@ export default function Show({ ticket }) {
                                                 <textarea
                                                     rows={3}
                                                     required
+                                                    maxLength={255}
                                                     value={analysisData.root_cause_detail}
                                                     onChange={(e) => setAnalysisData('root_cause_detail', e.target.value)}
                                                     placeholder="ระบุสาเหตุที่แท้จริงของปัญหา เพื่อเริ่มขั้นตอนการซ่อม..."
                                                     className="w-full rounded-xl border-slate-300 text-sm focus:border-purple-500 focus:ring-purple-500"
                                                 />
+                                                <p className="mt-1 text-right text-[11px] text-slate-500">{analysisData.root_cause_detail.length}/255 ตัวอักษร</p>
                                             </div>
                                         </div>
 
@@ -842,6 +1065,7 @@ export default function Show({ ticket }) {
                                             <textarea
                                                 rows={4}
                                                 required
+                                                maxLength={5000}
                                                 value={resolveData.resolution_notes}
                                                 onChange={(e) => setResolveData('resolution_notes', e.target.value)}
                                                 placeholder="ระบุวิธีแก้ไข เช่น เปลี่ยนอะไหล่, ซ่อมแซมสายสัญญาณ, หรือตั้งค่าระบบ..."
@@ -939,81 +1163,150 @@ export default function Show({ ticket }) {
                         )}
 
                         {/* 4. Action Form for Manager Review */}
-                        {ticket.status === 'closed' && user.role === 'manager' && (
-                            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border-t-4 border-t-slate-800 border-x border-b border-slate-200">
-                                <h3 className="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
-                                    <span className="p-2 bg-slate-100 text-slate-800 rounded-xl">🛡️</span>
-                                    การตรวจสอบจากหัวหน้า (Manager Review)
-                                </h3>
-                                <p className="text-sm text-slate-600 mb-4">
-                                    สถานะเคสนี้คือปิดใบงานแล้ว หัวหน้าจำเป็นต้องตรวจสอบเพื่อระบุว่า "ต้องการมาตรการป้องกันปัญหา (Task 2)" หรือไม่
-                                </p>
-
-                                <form
-                                    onSubmit={(e) => {
-                                        e.preventDefault();
-                                        putManager(route('tickets.updateStatus', ticket.id), { preserveScroll: true });
-                                    }}
-                                    className="space-y-4"
-                                >
-                                    <div>
-                                        <label className="block font-bold text-slate-700 text-sm mb-2">
-                                            มาตรการป้องกัน (Preventive Measure) <span className="text-rose-500">*</span>
-                                        </label>
-                                        <div className="flex items-center gap-6">
-                                            <label className="inline-flex items-center gap-2 cursor-pointer">
-                                                <input
-                                                    type="radio"
-                                                    name="requires_preventive_measure"
-                                                    value="1"
-                                                    checked={managerData.requires_preventive_measure === '1'}
-                                                    onChange={(e) => setManagerData('requires_preventive_measure', e.target.value)}
-                                                    className="text-slate-800 focus:ring-slate-800"
-                                                />
-                                                <span className="text-sm font-semibold text-slate-800">ต้องการมาตรการป้องกัน</span>
-                                            </label>
-                                            <label className="inline-flex items-center gap-2 cursor-pointer">
-                                                <input
-                                                    type="radio"
-                                                    name="requires_preventive_measure"
-                                                    value="0"
-                                                    checked={managerData.requires_preventive_measure === '0'}
-                                                    onChange={(e) => setManagerData('requires_preventive_measure', e.target.value)}
-                                                    className="text-slate-800 focus:ring-slate-800"
-                                                />
-                                                <span className="text-sm font-semibold text-slate-800">ไม่ต้องการมาตรการป้องกัน</span>
-                                            </label>
-                                        </div>
+                        {ticket.status === 'closed' && isManager && (
+                            ticket.preventive_measure === 'done' ? (
+                                <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border-t-4 border-t-teal-600 border-x border-b border-slate-200">
+                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+                                        <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                            <span className="p-2 bg-teal-50 text-teal-600 rounded-xl">🛡️</span>
+                                            การตรวจสอบจากหัวหน้า (Manager Review)
+                                        </h3>
+                                        <span className="px-3 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded-full text-xs font-bold whitespace-nowrap">
+                                            🔒 ปิดมาตรการป้องกันแล้ว (ล็อกการแก้ไข)
+                                        </span>
                                     </div>
+                                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                                        <span>ผลการตรวจสอบ: <strong className="text-teal-700 font-bold">ต้องการมาตรการป้องกัน {ticket.escalated_to_team ? `(ทีม ${ticket.escalated_to_team})` : ''}</strong></span>
+                                        {ticket.pcar_closed_at && (
+                                            <span>ปิดมาตรการเมื่อ: <strong>{formatThaiDateTime(ticket.pcar_closed_at)}</strong></span>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border-t-4 border-t-slate-800 border-x border-b border-slate-200">
+                                    <h3 className="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
+                                        <span className="p-2 bg-slate-100 text-slate-800 rounded-xl">🛡️</span>
+                                        การตรวจสอบจากหัวหน้า (Manager Review)
+                                    </h3>
+                                    <p className="text-sm text-slate-600 mb-4">
+                                        สถานะเคสนี้คือปิดใบงานแล้ว หัวหน้าจำเป็นต้องตรวจสอบเพื่อระบุว่า &quot;ต้องการมาตรการป้องกันปัญหา (Task 2)&quot; หรือไม่
+                                    </p>
 
-                                    {managerData.requires_preventive_measure === '1' && (
-                                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-                                            <label className="block font-bold text-slate-700 text-sm">
-                                                ส่งต่อให้ทีมเฉพาะทางดำเนินการ Task 2 <span className="text-rose-500">*</span>
-                                            </label>
-                                            <select
-                                                required
-                                                value={managerData.escalated_to_team}
-                                                onChange={(e) => setManagerData('escalated_to_team', e.target.value)}
-                                                className="w-full rounded-xl border-slate-300 text-sm focus:border-slate-800 focus:ring-slate-800"
-                                            >
-                                                <option value="" disabled>-- เลือกทีมที่จะมอบหมาย --</option>
-                                                <option value="Hardware">ช่างฮาร์ดแวร์ (Hardware Team)</option>
-                                                <option value="Network">ช่างเครือข่าย (Network Team)</option>
-                                                <option value="Software">ช่างซอฟต์แวร์ (Software Team)</option>
-                                            </select>
-                                        </div>
-                                    )}
-
-                                    <button
-                                        type="submit"
-                                        disabled={managerProcessing}
-                                        className="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-2xl shadow transition disabled:opacity-50"
+                                    <form
+                                        key={`manager-review-form-${ticket.id}-${ticket.requires_preventive_measure === true ? '1' : (ticket.requires_preventive_measure === false ? '0' : 'null')}-${ticket.preventive_measure || 'none'}`}
+                                        autoComplete="off"
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            putManager(route('tickets.updateStatus', ticket.id), { preserveScroll: true });
+                                        }}
+                                        className="space-y-4"
                                     >
-                                        💾 บันทึกผลการตรวจสอบของหัวหน้า
-                                    </button>
-                                </form>
-                            </div>
+                                        <div>
+                                            <label className="block font-bold text-slate-700 text-sm mb-2">
+                                                มาตรการป้องกัน (Preventive Measure) <span className="text-rose-500">*</span>
+                                            </label>
+                                            <div className="flex items-center gap-6">
+                                                <label className="inline-flex items-center gap-2 cursor-pointer">
+                                                    <input
+                                                        type="radio"
+                                                        name="requires_preventive_measure"
+                                                        value="1"
+                                                        autoComplete="off"
+                                                        checked={managerData.requires_preventive_measure === '1'}
+                                                        onChange={(e) => {
+                                                            const val = e.target.value;
+                                                            setManagerData((prev) => ({
+                                                                ...prev,
+                                                                requires_preventive_measure: val,
+                                                                escalated_to_team: val === '1' && !prev.escalated_to_team ? (defaultTask1Team || '') : prev.escalated_to_team,
+                                                            }));
+                                                        }}
+                                                        className="text-slate-800 focus:ring-slate-800"
+                                                    />
+                                                    <span className="text-sm font-semibold text-slate-800">ต้องการมาตรการป้องกัน</span>
+                                                </label>
+                                                <label className="inline-flex items-center gap-2 cursor-pointer">
+                                                    <input
+                                                        type="radio"
+                                                        name="requires_preventive_measure"
+                                                        value="0"
+                                                        autoComplete="off"
+                                                        checked={managerData.requires_preventive_measure === '0'}
+                                                        onChange={(e) => setManagerData('requires_preventive_measure', e.target.value)}
+                                                        className="text-slate-800 focus:ring-slate-800"
+                                                    />
+                                                    <span className="text-sm font-semibold text-slate-800">ไม่ต้องการมาตรการป้องกัน</span>
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        {managerData.requires_preventive_measure === '1' && (
+                                            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+                                                <label className="block font-bold text-slate-700 text-sm">
+                                                    ส่งต่อให้ทีมเฉพาะทางดำเนินการ Task 2 <span className="text-rose-500">*</span>
+                                                </label>
+                                                <select
+                                                    required
+                                                    value={managerData.escalated_to_team || ''}
+                                                    onChange={(e) => setManagerData('escalated_to_team', e.target.value)}
+                                                    className="w-full rounded-xl border-slate-300 text-sm focus:border-slate-800 focus:ring-slate-800"
+                                                >
+                                                    <option value="" disabled>-- เลือกทีมที่จะมอบหมาย --</option>
+                                                    {availableTeams.map((t) => (
+                                                        <option key={t.id || t.name} value={t.name}>
+                                                            [{t.code}] {t.name}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                {defaultTask1Team && (
+                                                    <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                                                        <span className="text-amber-500">💡</span>
+                                                        <span>ดึงค่าเริ่มต้นจากทีมที่รับผิดชอบ Task 1 (ท่านสามารถคลิกเปลี่ยนทีมได้ตามความเหมาะสม)</span>
+                                                    </p>
+                                                )}
+                                                {ticket.pcar_no && (
+                                                    <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl text-xs text-teal-800 flex items-center gap-2">
+                                                        <span>🔄</span>
+                                                        <span>เคสนี้เคยออกเลขที่เอกสาร <strong>#{ticket.pcar_no}</strong> ไว้แล้ว ระบบจะนำเลขเดิมกลับมาดำเนินการต่อ (Re-activate) ทันทีที่บันทึก</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {managerData.requires_preventive_measure === '0' && isRevertingOrCancellingTask2 && (
+                                            <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-2xl space-y-2">
+                                                <label className="block font-bold text-amber-900 text-sm">
+                                                    เหตุผลการยกเลิก / ไม่ต้องการมาตรการป้องกันแล้ว <span className="text-rose-500">*</span>
+                                                </label>
+                                                <p className="text-xs text-amber-700">
+                                                    เนื่องจากเคสนี้เคยถูกกำหนดให้มีมาตรการป้องกัน{ticket.pcar_no ? ` (รหัส PCAR #${ticket.pcar_no})` : ''} กรุณาระบุเหตุผลที่ยกเลิกหรือไม่ต้องการมาตรการป้องกัน เพื่อเก็บเป็นหลักฐานการตรวจสอบย้อนหลัง
+                                                </p>
+                                                <textarea
+                                                    required
+                                                    rows={3}
+                                                    autoComplete="off"
+                                                    maxLength={5000}
+                                                    value={managerData.pcar_cancellation_reason || ''}
+                                                    onChange={(e) => setManagerData('pcar_cancellation_reason', e.target.value)}
+                                                    placeholder="ระบุเหตุผล เช่น สาเหตุเกิดจาก Human Error โดยตรง และได้ทำการอบรมพนักงานเรียบร้อยแล้ว จึงไม่จำเป็นต้องออกเอกสาร PCAR..."
+                                                    className="w-full rounded-xl border-amber-300 text-sm focus:border-amber-600 focus:ring-amber-600 bg-white"
+                                                />
+                                                {managerErrors?.pcar_cancellation_reason && (
+                                                    <p className="text-xs text-rose-600 font-semibold">{managerErrors.pcar_cancellation_reason}</p>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        <button
+                                            type="submit"
+                                            disabled={managerProcessing}
+                                            className="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-2xl shadow transition disabled:opacity-50 cursor-pointer"
+                                        >
+                                            💾 บันทึกผลการตรวจสอบของหัวหน้า
+                                        </button>
+                                    </form>
+                                </div>
+                            )
                         )}
 
                         {/* 5. Task 2: Preventive Action Form (For IT Staff) */}
@@ -1028,7 +1321,7 @@ export default function Show({ ticket }) {
                                     canStartTask2 ? (
                                         <div className="text-center py-6 bg-teal-50/50 rounded-2xl border border-teal-100 p-6">
                                             <p className="text-teal-900 font-medium mb-4">
-                                                ผู้จัดการได้มอบหมายงาน Task 2 ให้กับทีมของคุณ{ticket.escalated_to_team ? ` (${ticket.escalated_to_team})` : ''} กรุณากดปุ่มด้านล่างเพื่อเริ่มดำเนินการป้องกัน
+                                                ผู้จัดการได้มอบหมายงาน Task 2 ให้กับทีมของคุณ{ticket.escalated_to_team ? ` (${ticket.escalated_to_team})` : ''} กรุณากดปุ่มด้านล่างเพื่อเริ่มดำเนินการป้องกัน (ระบบจะสร้างเลขที่เอกสาร PCAR อัตโนมัติเมื่อกดเริ่มงาน)
                                             </p>
                                             <button
                                                 type="button"
@@ -1047,7 +1340,7 @@ export default function Show({ ticket }) {
                                                 มอบหมายงาน Task 2 ให้กับ{ticket.escalated_to_team ? `ทีม ${ticket.escalated_to_team} (Tier 2)` : 'ช่างเฉพาะทาง (Tier 2)'} เรียบร้อยแล้ว
                                             </p>
                                             <p className="text-xs text-slate-500">
-                                                (สิทธิ์การกดเริ่มดำเนินการเป็นของช่างเฉพาะทาง {ticket.escalated_to_team ? `ทีม ${ticket.escalated_to_team} (Tier 2)` : 'Tier 2'} เท่านั้น)
+                                                (สิทธิ์การกดเริ่มดำเนินการเป็นของช่างเฉพาะทาง {ticket.escalated_to_team ? `ทีม ${ticket.escalated_to_team} (Tier 2)` : 'Tier 2'} เท่านั้น และระบบจะรันเลขที่เอกสาร PCAR เมื่อช่างกดเริ่มงาน)
                                             </p>
                                         </div>
                                     )
@@ -1247,6 +1540,44 @@ export default function Show({ ticket }) {
                             </div>
                         )}
 
+                        {/* Task 2 Cancelled Notice */}
+                        {(ticket.preventive_measure === 'cancelled' || ticket.pcar_cancellation_reason) && ticket.requires_preventive_measure === false && user.role !== 'user' && (
+                            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border-t-4 border-t-rose-500 border-x border-b border-slate-200">
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+                                    <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                        <span className="p-2 bg-rose-50 text-rose-600 rounded-xl">🚫</span>
+                                        Task 2: มาตรการป้องกันถูกยกเลิก (Preventive Measure Cancelled)
+                                    </h3>
+                                    {ticket.pcar_no && (
+                                        <span className="px-3 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded-full text-xs font-bold line-through">
+                                            PCAR #{ticket.pcar_no}
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="p-4 bg-rose-50/70 border border-rose-200 rounded-2xl space-y-3">
+                                    <div>
+                                        <span className="text-xs font-bold text-rose-900 block mb-1">เหตุผลการยกเลิกมาตรการป้องกัน:</span>
+                                        <p className="text-sm text-rose-800 whitespace-pre-wrap leading-relaxed font-medium">
+                                            {ticket.pcar_cancellation_reason || 'ไม่ระบุเหตุผล'}
+                                        </p>
+                                    </div>
+                                    <div className="pt-2 border-t border-rose-200/60 flex flex-wrap items-center justify-between text-xs text-rose-700 gap-2">
+                                        <span>
+                                            ยกเลิกโดย: <strong className="font-bold">{ticket.pcar_cancelled_by?.name || 'หัวหน้า (Manager)'}</strong>
+                                        </span>
+                                        {ticket.pcar_cancelled_at && (
+                                            <span>
+                                                เมื่อ: <strong>{formatThaiDateTime(ticket.pcar_cancelled_at)}</strong>
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                <p className="text-xs text-slate-500 mt-4">
+                                    * หากมีความจำเป็นต้องกลับมาดำเนินการมาตรการป้องกันอีกครั้ง ผู้จัดการ (Manager) สามารถแก้ไขผลการตรวจสอบด้านบนเป็น &quot;ต้องการมาตรการป้องกัน&quot; ได้
+                                </p>
+                            </div>
+                        )}
+
                         {/* Manager Close Preventive Measure */}
                         {ticket.preventive_measure === 'pending_review' && isManager && (
                             <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border-t-4 border-t-blue-500 border-x border-b border-slate-200">
@@ -1301,8 +1632,8 @@ export default function Show({ ticket }) {
                             </div>
                         </div>
 
-                        {/* 7. CSAT Feedback Card */}
-                        {ticket.rating && (
+                        {/* 7. CSAT Feedback Card (Hidden from Tier 2 technicians) */}
+                        {ticket.rating && !isTier2 && (
                             <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border-t-4 border-t-yellow-400 border-x border-b border-slate-200">
                                 <h3 className="text-lg font-bold text-slate-800 mb-3 flex items-center gap-2">
                                     <span className="text-yellow-500">⭐</span> ผลการประเมินความพึงพอใจ (CSAT)
@@ -1390,14 +1721,14 @@ export default function Show({ ticket }) {
                                                         </span>
                                                     </div>
                                                     <p className="text-sm whitespace-pre-wrap leading-relaxed">{comment.message}</p>
-                                                    {comment.attachment_path && (
+                                                    {comment.attachment_url && (
                                                         <div className="mt-2.5">
                                                             <div
-                                                                onClick={() => setPreviewImage(`/storage/${comment.attachment_path}`)}
+                                                                onClick={() => setPreviewImage(comment.attachment_url)}
                                                                 className="cursor-pointer group relative inline-block rounded-xl overflow-hidden border border-slate-200/80 shadow-xs hover:shadow-md transition max-w-[200px]"
                                                             >
                                                                 <img
-                                                                    src={`/storage/${comment.attachment_path}`}
+                                                                    src={comment.attachment_url}
                                                                     alt="Chat Attachment"
                                                                     className="max-h-36 object-cover rounded-xl group-hover:scale-105 transition-transform duration-200"
                                                                     loading="lazy"
@@ -1427,6 +1758,7 @@ export default function Show({ ticket }) {
                                 <form onSubmit={submitComment} className="border-t border-slate-100 pt-4 space-y-3">
                                     <textarea
                                         rows={3}
+                                        maxLength={5000}
                                         value={commentData.message}
                                         onChange={(e) => setCommentData('message', e.target.value)}
                                         placeholder="พิมพ์ข้อความตอบกลับหรือสอบถามที่นี่..."
@@ -1488,6 +1820,64 @@ export default function Show({ ticket }) {
                                 <form onSubmit={submitTriage} className="space-y-4">
                                     <div>
                                         <label className="block text-xs font-bold text-slate-700 mb-1">
+                                            หมวดหมู่ปัญหา (Category) <span className="text-rose-500">*</span>
+                                        </label>
+
+                                        {selectedCategory !== 'other' ? (
+                                            <div className="relative">
+                                                <select
+                                                    required
+                                                    value={selectedCategory}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        setSelectedCategory(val);
+                                                        if (val === 'other') {
+                                                            setCustomCategory('');
+                                                        }
+                                                    }}
+                                                    className="w-full rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                                >
+                                                    <option value="" disabled>-- เลือกหมวดหมู่ปัญหา --</option>
+                                                    {filteredCategories.map((cat) => (
+                                                        <option key={cat.id || cat.name} value={cat.name}>
+                                                            {cat.name}
+                                                        </option>
+                                                    ))}
+                                                    <option value="other">อื่นๆ (พิมพ์ระบุเอง)</option>
+                                                </select>
+                                            </div>
+                                        ) : (
+                                            <div className="relative">
+                                                <input
+                                                    id="custom_category"
+                                                    type="text"
+                                                    value={customCategory}
+                                                    onChange={(e) => setCustomCategory(e.target.value)}
+                                                    placeholder="พิมพ์ระบุหมวดหมู่ปัญหาเอง"
+                                                    required
+                                                    autoFocus
+                                                    className="w-full rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500 pr-24"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSelectedCategory('');
+                                                        setCustomCategory('');
+                                                    }}
+                                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-xs text-indigo-600 hover:text-indigo-800 font-bold"
+                                                >
+                                                    กลับไปเลือก
+                                                </button>
+                                            </div>
+                                        )}
+
+                                        {triageErrors?.category && (
+                                            <p className="text-xs text-rose-500 mt-1">{triageErrors.category}</p>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">
                                             ระดับความเร่งด่วน (Priority) <span className="text-rose-500">*</span>
                                         </label>
                                         <select
@@ -1502,6 +1892,9 @@ export default function Show({ ticket }) {
                                             <option value="high">สูง (High)</option>
                                             <option value="urgent">ด่วนที่สุด (Urgent)</option>
                                         </select>
+                                        {triageErrors?.priority && (
+                                            <p className="text-xs text-rose-500 mt-1">{triageErrors.priority}</p>
+                                        )}
                                     </div>
 
                                     <div>
@@ -1516,13 +1909,18 @@ export default function Show({ ticket }) {
                                         >
                                             <option value="" disabled>-- เลือกการส่งต่องาน --</option>
                                             <option value="None">ไม่ส่งต่อ (Helpdesk จัดการเอง)</option>
-                                            <option value="Hardware">ทีม Hardware</option>
-                                            <option value="Network">ทีม Network</option>
-                                            <option value="Software">ทีม Software</option>
+                                            {availableTeams.map((t) => (
+                                                <option key={t.id || t.name} value={t.name}>
+                                                    [{t.code}] {t.name}
+                                                </option>
+                                            ))}
                                         </select>
                                         <p className="text-[11px] text-slate-400 mt-1">
                                             * เมื่อกดส่งต่อ สถานะจะเปลี่ยนเป็น "มอบหมายแล้ว" โดยอัตโนมัติ
                                         </p>
+                                        {triageErrors?.escalated_to_team && (
+                                            <p className="text-xs text-rose-500 mt-1">{triageErrors.escalated_to_team}</p>
+                                        )}
                                     </div>
 
                                     <button
@@ -1538,6 +1936,10 @@ export default function Show({ ticket }) {
                                     <div>
                                         <span className="text-xs text-slate-400 font-bold uppercase block">สถานะใบงาน</span>
                                         <span className="font-bold text-indigo-700">{ticket.status_label}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-xs text-slate-400 font-bold uppercase block">หมวดหมู่ปัญหา</span>
+                                        <span className="font-bold text-slate-800">{ticket.category || 'อื่นๆ'}</span>
                                     </div>
                                     <div>
                                         <span className="text-xs text-slate-400 font-bold uppercase block">ระดับความเร่งด่วน</span>
@@ -1699,21 +2101,36 @@ export default function Show({ ticket }) {
                             </div>
                         )}
 
-                        {/* 4. Task 2 Timeline (if required) */}
-                        {ticket.requires_preventive_measure && user.role !== 'user' && (
+                        {/* 4. Task 2 Timeline (if required or cancelled) */}
+                        {(ticket.requires_preventive_measure || ticket.preventive_measure === 'cancelled' || ticket.pcar_cancellation_reason) && user.role !== 'user' && (
                             <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-sm border border-slate-200">
                                 <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
                                     <span>🛡️</span> ไทม์ไลน์สถานะ Task 2
                                 </h3>
                                 <div className="space-y-4 text-xs sm:text-sm">
-                                    <div className="p-3 bg-slate-50 rounded-xl">
-                                        <span className="text-slate-500 block">เปิด P-CAR เมื่อ:</span>
-                                        <span className="font-bold text-slate-800">{formatThaiDateTime(ticket.pcar_opened_at)}</span>
-                                    </div>
+                                    {ticket.pcar_opened_at && (
+                                        <div className="p-3 bg-slate-50 rounded-xl">
+                                            <span className="text-slate-500 block">เปิด P-CAR เมื่อ:</span>
+                                            <span className="font-bold text-slate-800">{formatThaiDateTime(ticket.pcar_opened_at)}</span>
+                                        </div>
+                                    )}
                                     <div className="p-3 bg-slate-50 rounded-xl">
                                         <span className="text-slate-500 block">สถานะ Task 2:</span>
-                                        <span className="font-bold text-teal-700">{ticket.task2_status_label || 'รอดำเนินการ'}</span>
+                                        <span className={`font-bold ${ticket.preventive_measure === 'cancelled' ? 'text-rose-600' : 'text-teal-700'}`}>
+                                            {ticket.task2_status_label || (ticket.preventive_measure === 'cancelled' ? 'ยกเลิกมาตรการ' : 'รอดำเนินการ')}
+                                        </span>
                                     </div>
+                                    {ticket.pcar_cancelled_at && (
+                                        <div className="p-3 bg-rose-50 rounded-xl text-rose-900">
+                                            <span className="block text-xs font-bold">ยกเลิกมาตรการเมื่อ:</span>
+                                            <span className="font-black text-sm">{formatThaiDateTime(ticket.pcar_cancelled_at)}</span>
+                                            {ticket.pcar_cancellation_reason && (
+                                                <p className="mt-1 text-xs text-rose-700 line-clamp-2">
+                                                    เหตุผล: {ticket.pcar_cancellation_reason}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
                                     {ticket.pcar_closed_at && (
                                         <div className="p-3 bg-teal-50 rounded-xl text-teal-900">
                                             <span className="block text-xs font-bold">ปิดมาตรการเมื่อ:</span>
@@ -1836,6 +2253,7 @@ export default function Show({ ticket }) {
                         <textarea
                             rows={3}
                             required
+                            maxLength={5000}
                             value={cancelReason}
                             onChange={(e) => setCancelReason(e.target.value)}
                             placeholder="ระบุเหตุผล เช่น แจ้งซ้ำ หรือแก้ปัญหาได้เองแล้ว..."

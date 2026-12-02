@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 
 export default function Index({
     filters = {},
@@ -10,11 +10,13 @@ export default function Index({
     priorityDistribution = [],
     pcarIncidents = [],
     companies = [],
+    teams = [],
     thaiMonthNames = {},
     years = [],
     selectedMonthName = '',
     buddhistYear = 0,
 }) {
+    const { branding } = usePage().props;
     const [month, setMonth] = useState(filters.month || new Date().getMonth() + 1);
     const [year, setYear] = useState(filters.year || new Date().getFullYear());
     const [company, setCompany] = useState(filters.company || 'all');
@@ -121,7 +123,7 @@ export default function Index({
                     {/* Page Header */}
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm print-card">
                         <div>
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
                                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                                     Monthly Statistical Report
                                 </span>
@@ -205,7 +207,7 @@ export default function Index({
                                         setMonth(newM);
                                         applyFilter(newM, year, company, team);
                                     }}
-                                    className="w-full h-11 py-2 px-3 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal"
+                                    className="w-full h-11 py-2 pl-3.5 pr-10 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal cursor-pointer"
                                 >
                                     {Object.entries(thaiMonthNames).map(([key, name]) => (
                                         <option key={key} value={key}>
@@ -227,7 +229,7 @@ export default function Index({
                                         setYear(newY);
                                         applyFilter(month, newY, company, team);
                                     }}
-                                    className="w-full h-11 py-2 px-3 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal"
+                                    className="w-full h-11 py-2 pl-3.5 pr-10 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal cursor-pointer"
                                 >
                                     {years.map((y) => (
                                         <option key={y} value={y}>
@@ -249,7 +251,7 @@ export default function Index({
                                         setCompany(newC);
                                         applyFilter(month, year, newC, team);
                                     }}
-                                    className="w-full h-11 py-2 px-3 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal"
+                                    className="w-full h-11 py-2 pl-3.5 pr-10 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal cursor-pointer"
                                 >
                                     <option value="all">ทุกบริษัท (All)</option>
                                     {companies.map((c) => (
@@ -272,13 +274,23 @@ export default function Index({
                                         setTeam(newT);
                                         applyFilter(month, year, company, newT);
                                     }}
-                                    className="w-full h-11 py-2 px-3 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal"
+                                    className="w-full h-11 py-2 pl-3.5 pr-10 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white leading-normal cursor-pointer"
                                 >
                                     <option value="all">ทุกทีม (All Teams)</option>
                                     <option value="helpdesk">Helpdesk (Tier 1)</option>
-                                    <option value="team_hardware">ทีม Hardware</option>
-                                    <option value="team_network">ทีม Network</option>
-                                    <option value="team_software">ทีม Software</option>
+                                    {teams && teams.length > 0 ? (
+                                        teams.map((t) => (
+                                            <option key={t.id} value={t.name}>
+                                                ทีม {t.name}
+                                            </option>
+                                        ))
+                                    ) : (
+                                        <>
+                                            <option value="Hardware">ทีม Hardware</option>
+                                            <option value="Network">ทีม Network</option>
+                                            <option value="Software">ทีม Software</option>
+                                        </>
+                                    )}
                                 </select>
                             </div>
 
@@ -720,12 +732,12 @@ export default function Index({
                                     <table className="w-full text-left text-xs">
                                         <thead className="bg-slate-50/80 text-slate-600 uppercase font-black tracking-wider border-b border-slate-100">
                                             <tr>
-                                                <th className="py-3.5 px-5">Ticket / PCAR No</th>
-                                                <th className="py-3.5 px-4">หัวข้อปัญหา</th>
-                                                <th className="py-3.5 px-4">บริษัท / แผนก</th>
-                                                <th className="py-3.5 px-4">หมวดหมู่ 5M</th>
-                                                <th className="py-3.5 px-4">สถานะมาตรการ</th>
-                                                <th className="py-3.5 px-4">วันที่เปิด</th>
+                                                <th className="py-3.5 px-5 text-left">Ticket / PCAR No</th>
+                                                <th className="py-3.5 px-4 text-left">หัวข้อปัญหา</th>
+                                                <th className="py-3.5 px-4 text-left">บริษัท / แผนก</th>
+                                                <th className="py-3.5 px-4 text-left">หมวดหมู่ 5M</th>
+                                                <th className="py-3.5 px-4 text-left">สถานะมาตรการ</th>
+                                                <th className="py-3.5 px-4 text-left">วันที่เปิด</th>
                                                 <th className="py-3.5 px-5 text-right no-print">การจัดการ</th>
                                             </tr>
                                         </thead>
@@ -839,7 +851,7 @@ export default function Index({
                     {/* Report Footer Note */}
                     <div className="text-center text-xs text-slate-400 py-4 print-card">
                         <p>
-                            ระบบ ITDeskService — รายงานสถิติและวิเคราะห์สาเหตุปัญหา P-CAR ประจำเดือน {selectedMonthName} พ.ศ. {buddhistYear}
+                            ระบบ {branding?.app_name || 'ITDeskService'} — รายงานสถิติและวิเคราะห์สาเหตุปัญหา P-CAR ประจำเดือน {selectedMonthName} พ.ศ. {buddhistYear}
                         </p>
                     </div>
 

@@ -19,14 +19,17 @@ use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\NormalUserController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SystemStatusController;
+use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TicketCommentController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\TicketFileController;
 use App\Http\Controllers\UserManagementController;
 
 Route::post('/api/line/webhook', [LineWebhookController::class, 'handle']);
 
 Route::get('/line/link-account', [LineLiffController::class, 'showLoginForm']);
-Route::post('/line/link-account', [LineLiffController::class, 'linkAccount']);
+Route::post('/line/link-account', [LineLiffController::class, 'linkAccount'])->middleware('throttle:5,1');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -44,18 +47,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Ticket Comments Route
     Route::post('/tickets/{id}/comments', [TicketCommentController::class, 'store'])->name('tickets.comments.store');
 
+    // Ticket Files (ไฟล์แนบเปิดได้เฉพาะผู้ที่มีสิทธิ์ดูใบงาน)
+    Route::get('/files/attachments/{attachment}', [TicketFileController::class, 'attachment'])->name('files.attachment');
+    Route::get('/files/comments/{comment}', [TicketFileController::class, 'comment'])->name('files.comment');
+    Route::get('/files/tickets/{ticket}', [TicketFileController::class, 'legacy'])->name('files.ticket');
+
     // SLA Management
     // (Removed as SLA is now globally fixed at 4 hours)
 
     // User Management
     Route::post('users/{user}/force-reset-password', [UserManagementController::class, 'forceResetPassword'])->name('users.force_reset_password');
+    Route::post('users/{user}/demote', [UserManagementController::class, 'demote'])->name('users.demote');
     Route::get('users/export', [UserManagementController::class, 'export'])->name('users.export');
     Route::resource('users', UserManagementController::class)->except(['show']);
     Route::post('normal_users/import', [NormalUserController::class, 'import'])->name('normal_users.import');
     Route::get('normal_users/export', [NormalUserController::class, 'export'])->name('normal_users.export');
     Route::post('normal_users/{normal_user}/force-reset-password', [NormalUserController::class, 'forceResetPassword'])->name('normal_users.force_reset_password');
+    Route::post('normal_users/{normal_user}/promote', [NormalUserController::class, 'promote'])->name('normal_users.promote');
     Route::resource('normal_users', NormalUserController::class)->except(['show']);
     Route::resource('categories', CategoryController::class)->except(['show']);
+    Route::patch('teams/{team}/toggle-status', [TeamController::class, 'toggleStatus'])->name('teams.toggle_status');
+    Route::resource('teams', TeamController::class)->except(['show']);
     Route::post('companies/import', [CompanyController::class, 'import'])->name('companies.import');
     Route::get('companies/export', [CompanyController::class, 'export'])->name('companies.export');
     Route::resource('companies', CompanyController::class)->except(['show']);
@@ -72,6 +84,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('settings', [SettingController::class, 'update'])->name('settings.update');
     Route::post('settings/test-email', [SettingController::class, 'testEmail'])->name('settings.test_email');
     Route::post('settings/run-sla-check', [SettingController::class, 'runSlaCheck'])->name('settings.run_sla_check');
+
+    Route::get('system-status', [SystemStatusController::class, 'index'])->name('system_status.index');
 
     Route::get('audit_logs', [AuditLogController::class, 'index'])->name('audit_logs.index');
 

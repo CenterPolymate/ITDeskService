@@ -55,11 +55,22 @@ class LoginRequest extends FormRequest
             }
         }
 
-        if (! Auth::attempt([$field => $login, 'password' => $this->input('password')], $this->boolean('remember'))) {
+        $credentials = [$field => $login, 'password' => $this->input('password')];
+
+        // บัญชีที่ถูกระงับ (is_active = false) ต้องไม่สามารถเข้าสู่ระบบได้
+        if (! Auth::attemptWhen($credentials, fn (User $user): bool => ! $user->isSuspended(), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
+            // แจ้งว่าถูกระงับเฉพาะเมื่อรหัสผ่านถูกต้อง เพื่อไม่ให้เปิดเผยสถานะบัญชีแก่ผู้ที่ไม่รู้รหัสผ่าน
+            $candidate = Auth::getProvider()->retrieveByCredentials($credentials);
+            $isSuspended = $candidate instanceof User
+                && $candidate->isSuspended()
+                && Auth::getProvider()->validateCredentials($candidate, $credentials);
+
             throw ValidationException::withMessages([
-                'login' => trans('auth.failed'),
+                'login' => $isSuspended
+                    ? 'บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ'
+                    : trans('auth.failed'),
             ]);
         }
 

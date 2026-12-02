@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -100,6 +101,8 @@ class UserManagementTest extends TestCase
             'company' => $company->name,
             'is_active' => true,
         ]);
+        $team = Team::create(['name' => 'Audit Test Team', 'code' => 'AUD-T', 'manager_id' => $manager->id, 'is_active' => true]);
+        $team->members()->attach($targetUser->id);
 
         $response = $this->actingAs($manager)->put(route('users.update', $targetUser->id), [
             'name' => 'Updated Tech Name',
@@ -120,5 +123,27 @@ class UserManagementTest extends TestCase
         $log = AuditLog::where('user_id', $manager->id)->latest('id')->first();
         $this->assertNotNull($log);
         $this->assertStringContainsString('users.update', $log->action);
+    }
+
+    public function test_admin_and_manager_can_force_reset_password_for_it_user(): void
+    {
+        $admin = User::factory()->create(['role' => 'administrator']);
+        $manager = User::factory()->create(['role' => 'manager']);
+        $regularUser = User::factory()->create(['role' => 'user']);
+        $itUser1 = User::factory()->create(['role' => 'technician']);
+        $itUser2 = User::factory()->create(['role' => 'helpdesk']);
+
+        // Admin can send reset link
+        $responseAdmin = $this->actingAs($admin)->post(route('users.force_reset_password', $itUser1->id));
+        $responseAdmin->assertSessionHas('success');
+
+        // Manager can send reset link
+        $responseManager = $this->actingAs($manager)->post(route('users.force_reset_password', $itUser2->id));
+        $responseManager->assertSessionHas('success');
+
+        // Regular user cannot
+        $this->actingAs($regularUser)
+            ->post(route('users.force_reset_password', $itUser1->id))
+            ->assertForbidden();
     }
 }

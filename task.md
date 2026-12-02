@@ -1,5 +1,10 @@
 # Current Task Log
 
+- [x] ปรับปรุงเอกสาร `docs/er_diagram.md`: แยกสัดส่วน Mermaid ER Diagram เป็นกลุ่มย่อยตามโดเมนและเพิ่ม Data Dictionary แบบ Markdown Table ครบทุกตารางให้อ่านพรีวิวได้อย่างคมชัด
+- [x] ปรับปรุงเอกสาร `README.md`: แปลงเป็นหน้าหลักทางการของ ITDeskService (Tech Stack, สถาปัตยกรรม 5 Roles, คู่มือติดตั้ง, Seed Accounts และคำสั่ง Artisan)
+- [x] สร้างเอกสาร `docs/system_architecture.md`: รวบรวมสถาปัตยกรรมระบบ, ตารางสิทธิ์ (Permission Matrix), State Machine ของ Ticket & P-CAR, และกลไกความปลอดภัย
+- [x] สร้างเอกสาร `docs/deployment_guide.md`: คู่มือการติดตั้งและ Deploy บน CloudPanel / Production, การตั้งค่า Crontab สำหรับ `sla:check-warnings`, และการกู้คืนฐานข้อมูล
+
 - [x] อัปเดตและปรับปรุง UI หน้าฟอร์มเปิดใบงาน (Create Ticket) ให้เป็นแบบ Minimal Glassmorphism, โล่งสะอาดตา
 - [x] แก้ฟอร์มพิมพ์รายงาน P-CAR Form 4: ปรับที่มาของเวลา T1/T3/T5
 - [x] แก้ไขการประมวลผล Audit Log Middleware เมื่อมีการอัปโหลดไฟล์ (แก้ปัญหา HTTP 500 Error)
@@ -87,7 +92,7 @@
   - [x] ไมเกรตหน้าแก้ไขข้อมูลส่วนตัว (`Profile/Edit.jsx`): อัปเดตข้อมูลบัญชีผู้ใช้ (ล็อกไม่ให้ Administrator แก้ไขชื่อ, สังกัดบริษัทและแผนก Dynamic/พิมพ์เอง, อีเมลและปุ่มส่งยืนยันซ้ำ) และฟอร์มเปลี่ยนรหัสผ่าน
   - [x] ไมเกรตหน้าจัดการหมวดหมู่ปัญหา (`Categories/Index.jsx`, `Create.jsx`, `Edit.jsx`): แสดงรายการ, เพิ่ม, แก้ไข และลบหมวดหมู่ปัญหา พร้อมสลับสถานะเปิด/ปิดใช้งาน
 - [x] ไมเกรตระบบใบงานหลัก (Core Ticketing System) สู่ React + Inertia.js (กลุ่มที่ 3):
-  - [x] ไมเกรตหน้าเปิดใบงาน / แจ้งปัญหาใหม่ (`Tickets/Create.jsx`): ฟอร์มกระจก Glassmorphism, ข้อมูลผู้แจ้งและเบอร์โทรศัพท์ (บังคับ Regex), ข้อมูลเครื่องจักรและสถานะการทำงาน (Interactive Radio Cards), หมวดหมู่ปัญหาโหลดจาก Category model (หรือค่าเริ่มต้น), สถานที่ (บังคับ), หัวข้อและอาการ 5W2H, อัปโหลดรูปภาพและรองรับการถ่ายรูปด้วยกล้องมือถือ (`accept="image/*" capture="environment"`) สูงสุด 2 รูป ขนาดไม่เกิน 5MB พร้อมระบบพรีวิวและลบเลือกใหม่
+  - [x] ไมเกรตหน้าเปิดใบงาน / แจ้งปัญหาใหม่ (`Tickets/Create.jsx`): ฟอร์มกระจก Glassmorphism, ข้อมูลผู้แจ้งและเบอร์โทรศัพท์ (บังคับ Regex), ข้อมูลเครื่องจักรและสถานะการทำงาน (Interactive Radio Cards), ตัดหมวดหมู่ปัญหาออกจากหน้า User (ระบบตั้งต้นเป็น 'Other' ให้อัตโนมัติ), สถานที่เต็มความกว้างพร้อมไอคอน (บังคับ), หัวข้อและอาการ 5W2H, อัปโหลดรูปภาพและรองรับการถ่ายรูปด้วยกล้องมือถือ (`accept="image/*" capture="environment"`) สูงสุด 2 รูป ขนาดไม่เกิน 5MB พร้อมระบบพรีวิวและลบเลือกใหม่
   - [x] สร้างคอมโพเนนต์ Reusable Modal (`Components/Modal.jsx`) สำหรับรองรับหน้าต่างป๊อปอัปทั้งหมดใน React
   - [x] ไมเกรตหน้ารายละเอียดใบงานและการดำเนินงาน (`Tickets/Show.jsx`):
     - หัวข้อใบงาน, สถานะและป้าย PCAR, ลิงก์สั่งพิมพ์ใบงาน (Print) และปุ่มย้อนกลับ
@@ -103,7 +108,7 @@
     - กล่องข้อมูลผู้แจ้ง (Requester Info) และผลคะแนน CSAT
     - ปุ่มและ Modal ขอยกเลิกใบงาน (Cancel Ticket) พร้อมระบุเหตุผล (สำหรับผู้แจ้ง, Helpdesk, และ Manager)
     - ระบบแชทพูดคุยสอบถามข้อมูลเพิ่มเติม (`ticket_comments`) รองรับแนบรูปภาพ และระบบ Live Auto-polling อัปเดตข้อความใหม่อัตโนมัติทุก 15 วินาที
-    - ฝั่งขวา: การ์ดประเมินและจ่ายงาน (Triage) ของ Helpdesk พร้อมบังคับเลือก Priority และ Escalate Team ก่อนบันทึก
+    - ฝั่งขวา: การ์ดประเมินและจ่ายงาน (Triage) ของ Helpdesk พร้อมบังคับเลือกหมวดหมู่ปัญหา (Category), Priority และ Escalate Team ก่อนบันทึก
     - ไทม์ไลน์สถานะ Task 1 แบบแนวตั้งพร้อมสถานะกะพริบและเวลาภาษาไทยครบทุกขั้นตอน
     - สรุปเวลาการทำงาน Task 1 (และ Task 2 หากมี)
   - [x] อัปเดต `TicketController.php` ให้คืนค่า `Inertia::render('Tickets/Create')` และ `Inertia::render('Tickets/Show')`
@@ -163,11 +168,314 @@
 - [x] ปรับแต่ง Progress Timeline บนหน้าใบงานสำหรับผู้ใช้ทั่วไป (User Timeline Privacy - Option 2):
   - [x] ซ่อนชื่อจริงของช่าง/เจ้าหน้าที่ผู้ปฏิบัติงานในไทม์ไลน์ของ User โดยแสดงเป็นบทบาทกลาง เพื่อรักษาความเป็นส่วนตัวของทีมงาน
   - [x] คงการแสดงชื่อผู้ปฏิบัติงานจริงสำหรับทีม IT และ Admin
-- [x] จัดระเบียบปุ่มระบบเสียงแจ้งเตือน:
+- [x] จัดระเบียบปุ่มระบบเสียงแจ้งเตือนและแถบนำทาง (Navbar Audio Controls & Layout Refinement):
   - [x] ลบปุ่มกระดิ่งเสียงที่ซ้ำซ้อนใน Ticket Comments และ Dashboard Header เพื่อให้เหลือการควบคุมจาก Navbar จุดเดียว
+  - [x] ปรับปุ่มเปิด/ปิดเสียงบน Navbar เป็นแบบ Compact Icon สวยงาม กระชับ ไม่กินพื้นที่
+  - [x] เพิ่มคลาส `whitespace-nowrap` บนลิงก์นำทางทุกเมนู ป้องกันข้อความตัดบรรทัด
+- [x] เพิ่มระบบเลือกโทนเสียงแจ้งเตือน (Sound Tone Selector):
+  - [x] เพิ่ม 5 รูปแบบโทนเสียงสังเคราะห์ (Chime, Melody, Desk Bell, Radar, Classic) ใน `webNotification.js`
+  - [x] สร้าง Dropdown เมนูเลือกโทนเสียงบน Navbar พร้อมปุ่มทดลองฟังเสียงตัวอย่างทันที (`playTonePreview()`)
+  - [x] จัดเก็บค่าที่เลือกใน `localStorage` (`itdesk_sound_tone`)
 - [x] ตรวจสอบและจัดทำคู่มือระบบคำนวณ SLA 8x5 และการทบเวลาข้ามคืน (SLA Carry-over & Wall-clock Countdown):
   - [x] ตรวจสอบและชี้แจงการคำนวณ SLA 8x5 ของ บจก. โพลีเมต (เปิด 16:03 น. ทบเวลาไปครบกำหนด 11:03 น. ของวันทำการถัดไป)
   - [x] ชี้แจงการนับเวลาถอยหลังจริง (Wall-clock Time) บนหน้าเว็บที่นับรวมเวลากลางคืนนอกเวลาทำการ
-- **All current tasks are completed.**
+- [x] ปรับปรุงความกระชับของบริบทระบบ (Context Document Cleanup):
+  - [x] ลบตารางบัญชีทดสอบระบบ (Test Accounts) ออกจาก `CONTEXT.md` อย่างถาวรตามคำสั่งของผู้ใช้งาน
+- [x] ตรวจสอบและอัปเดตเอกสารหลักทั้ง 6 ไฟล์ (`er_diagram.md`, `glossary.md`, `implementation_plan.md`, `task.md`, `CONTEXT.md`, `AGENTS.md`) ให้เป็นปัจจุบัน
+- [x] มอบสิทธิ์การจัดการผู้ใช้งานทั่วไป (Normal Users Management) ให้กับ Helpdesk (Tier 1):
+  - [x] ปรับปรุง `NormalUserController` ให้ Role `helpdesk` สามารถเข้าถึง Index, Create, Store, Edit, Update, Toggle Status, และ Send Reset Link
+  - [x] ป้องกันความปลอดภัย: ไม่ให้ Helpdesk ยกระดับสิทธิ์เป็น Administrator
+  - [x] เพิ่มลิงก์เมนูนำทาง "ผู้ใช้งานทั่วไป" บน Navbar สำหรับ Helpdesk
+  - [x] อัปเดตและรันชุดทดสอบ `NormalUserManagementTest.php` ผ่านครบ 100%
+- [x] แบ่งโครงสร้างบทบาท Tier 3 ออกเป็น 2 ทีม พร้อมระบบติดตามภาระงานของทีมช่าง (Technician Workload Tracking):
+  - [x] สร้าง Role `manager_software` (Software Manager) ดูแลลูกน้องทีม `team_software` (Tier 2)
+  - [x] สร้าง Role `manager_network_hardware` (Network & Hardware Manager) ดูแลลูกน้องทีม `team_hardware` และ `team_network` (Tier 2)
+  - [x] อัปเดต Model `User` (`managerRoles()`, `isManager()`) และ Controllers ทั้งหมดที่เกี่ยวข้อง
+  - [x] พัฒนา Widget "ภาระงานของทีมช่าง" บน IT Staff Dashboard แสดงเฉพาะช่างที่เป็นลูกน้องในทีมของตนเอง พร้อมสถิติต่างๆ และปุ่มกรองงานด่วน 1-Click
+  - [x] เพิ่มตัวกรองช่าง (`technician_id`) ในแบบฟอร์มค้นหา Dashboard
+  - [x] ให้สิทธิ์ Tier 3 Manager เข้าถึงและจัดการ บริษัท, หมวดหมู่, วันหยุด, Audit Logs และส่งต่องานในทุกสถานะงาน
+  - [x] รันชุดทดสอบ `HelpdeskDashboardTest.php` และ Build Frontend ผ่าน 100%
+- [x] ปรับปรุงตาราง "จัดการผู้ใช้งานทีม IT" ตามแบบที่ 1 (Clean Modern UI 4 คอลัมน์):
+  - [x] นำคอลัมน์ "บริษัท" ออกจากตารางและมุมมองการ์ดของหน้า "จัดการผู้ใช้งานทีม IT" ตามความต้องการของผู้ใช้ เพื่อความกระชับและไม่ซ้ำซ้อน
+  - [x] รวม "ชื่อ + อีเมล" ไว้ในคอลัมน์เดียว พร้อม Avatar ย่อชื่อ
+  - [x] ตัดคอลัมน์ "แผนก" ออกจากตารางและมุมมองการ์ดมือถือ (เนื่องจากป้ายตำแหน่ง Role ระบุทีมชัดเจนอยู่แล้ว)
+  - [x] เหลือ 4 คอลัมน์ที่จำเป็น: `ผู้ใช้งาน` | `ตำแหน่ง (Role)` | `สถานะ` | `จัดการ` ทำให้ตารางพอดีหน้าจอและไม่มี Scrollbar แนวนอน
+- [x] ปรับปรุงตาราง "จัดการผู้ใช้งานทั่วไป" ตามแบบที่ 1 (Clean Modern UI 4 คอลัมน์):
+  - [x] รวม "ชื่อ + อีเมล" ไว้ในคอลัมน์ `ผู้ใช้งาน` พร้อม Avatar ตัวอักษรย่อและไล่เฉดสี
+  - [x] รวม "บริษัท + แผนก" ไว้ในคอลัมน์ `สังกัด` แสดงชื่อบริษัทตัวหนาและแผนกตัวเล็ก
+  - [x] คงคอลัมน์ `สถานะ` (Active / รอการยืนยันอีเมล / Inactive + เวลาเข้าใช้งานล่าสุด) และ `จัดการ` (Login As, แก้ไข, ลบ)
+  - [x] ลดจำนวนคอลัมน์จาก 6 เหลือ 4 คอลัมน์ที่จำเป็น พอดีกับความกว้างหน้าจอโดยไม่ต้องเลื่อนแนวนอน
+- [x] ปรับปรุงสิทธิ์การใช้งานหน้าจัดการผู้ใช้งานทั่วไป (Normal Users Access Control):
+  - [x] จำกัดสิทธิ์ปุ่ม Import CSV, Export CSV และ เพิ่มผู้ใช้งาน ให้เฉพาะ Role `administrator`
+  - [x] แยกเมนู "ผู้ใช้งานทั่วไป" บน Navbar ของ Helpdesk เป็นเมนูหลักอิสระ
+  - [x] จำกัดสิทธิ์ Role Tier 1 (Helpdesk) และ Tier 3 (Manager) ให้ทำได้เฉพาะ "ส่งลิงก์รีเซ็ตรหัสผ่าน" และ "ลบ/ระงับบัญชี" เท่านั้น
+- [x] พัฒนาระบบ In-App Floating Toast Notifications และ Visual Ticket Highlighting:
+  - [x] สร้างคอมโพเนนต์ `InAppToastContainer.jsx` และติดตั้งในระดับ Global App (`app.jsx`)
+  - [x] แสดงป๊อปอัปแจ้งเตือนมุมบนขวาเมื่อมีเสียงเตือน พร้อมรายละเอียดเคส, ความเร่งด่วน, ปุ่มทางลัดเปิดดูเคส และแถบนับถอยหลัง 8 วินาที
+  - [x] เพิ่มระบบไฮไลต์เรืองแสงสีส้ม (Amber Ring/Border) และป้ายกะพริบ `NEW` / `UPDATE` เป็นเวลา 30 วินาที บนตารางและ Mobile Cards ทั้งใน `ItStaffDashboard` และ `UserDashboard`
+  - [x] เชื่อมโยงและส่งข้อมูลครบถ้วนจากทุกหน้าจอ (`Tickets/Show.jsx`, `SuperadminDashboard.jsx`)
+- [x] ระบบจัดเรียงข้อมูลหัวตารางแบบโต้ตอบตามหลักสากล (Interactive Sortable Table Headers & Mobile Sorting):
+  - [x] ระยะที่ 1: Dashboard รายการใบงาน (`ItStaffDashboard.jsx` และ `UserDashboard.jsx`)
+    - [x] สร้าง Reusable Component `SortableHeader.jsx` พร้อม Accessibility `aria-sort`, ลูกศรทิศทาง `↑`, `↓`, `↕` และ Sublabel สองภาษา
+    - [x] พัฒนา Server-side Sorting ใน `DashboardController.php` (Whitelist, Business Logic Ordering สำหรับ Priority และ Status Lifecycle, Tie-breaker `id desc`)
+    - [x] เพิ่มแถบเรียงลำดับสำหรับมุมมองมือถือ (Mobile Sort Bar) พร้อม Dropdown และปุ่มสลับทิศทาง
+  - [x] ระยะที่ 2: หน้าจัดการทีมงานและสายการบังคับบัญชา (`Teams/Index.jsx` & `TeamController.php`)
+    - [x] Backend Sorting: รองรับการเรียงตามชื่อทีม (`name`), รหัสทีม (`code`), หัวหน้าทีม (`manager_id`), จำนวนสมาชิก (`members_count`), และสถานะ (`is_active`)
+    - [x] Frontend Desktop Table: เชื่อมต่อ `SortableHeader` ทุกคอลัมน์สำคัญ (ยกเว้นคอลัมน์จัดการ)
+    - [x] Frontend Mobile View: เพิ่มแถบเรียงลำดับ Mobile Sort Bar พร้อมบันทึกสถานะการ Sort ร่วมกับ Search และ Status Filters
+  - [x] ระยะที่ 3: หน้าจัดการผู้ใช้งาน (`Users/Index.jsx` และ `NormalUsers/Index.jsx`)
+    - [x] ปรับใช้ `SortableHeader` ในหน้าจัดการผู้ใช้งานทีม IT (`Users/Index.jsx`) แทน Sort Icon เดิม
+    - [x] ปรับใช้ `SortableHeader` ในหน้าจัดการผู้ใช้งานทั่วไป (`NormalUsers/Index.jsx`)
+    - [x] เพิ่มแถบเรียงลำดับ Mobile Sort Bar บนทั้งสองหน้าจอ และคงค่าการ Sort ในการค้นหาและเปลี่ยนสถานะ
+- [x] Phase 14: ปรับปรุงโครงสร้างสถาปัตยกรรมสู่ Commercial-Ready (ระบบทีมและสายการบังคับบัญชาแบบไดนามิก):
+  - [x] Sprint 14.1: สร้างตาราง `teams` และ Pivot `team_user` พร้อมหน้าจัดการทีมงานและสายการบังคับบัญชา (กำหนดหัวหน้าทีมผ่าน UI)
+  - [x] Sprint 14.2: มาตรฐาน 5 บทบาทสากล (ITIL 4 Standard Clean Architecture) และยกเลิก Hardcode บทบาทใน Controllers & Policies:
+    - [x] ปรับลดและกำหนดบทบาทหลัก 5 บทบาทสากล: System Administrator, IT Service Manager (Tier 3), Technical Specialist (Tier 2), Service Desk Agent (Tier 1), และ End User
+    - [x] สร้าง Database Migration `2026_10_19_164000_standardize_user_roles_to_core_five.php` เพื่อ Map ข้อมูลเดิมและผูกความสัมพันธ์ทีมอัตโนมัติ
+    - [x] พัฒนาระบบ Technician Workload บน Dashboard ของ Manager และ Administrator ให้ดึงข้อมูลทีมตาม `$user->managedTeams()` แบบไดนามิก 100%
+    - [x] ปรับเมนูตัวเลือกบทบาทและตารางในหน้า `Users/Create.jsx`, `Users/Edit.jsx`, `NormalUsers/Edit.jsx`, `Users/Index.jsx`, และ `AuditLogs/Index.jsx` เป็นมาตรฐานสากล
+    - [x] ปรับเมนูส่งต่องาน (Triage & Manager Task 2) และตัวกรองใน Dashboard/Report เป็นไดนามิก ดึงจากตาราง `teams` อัตโนมัติ
+  - [x] Sprint 14.3: White-Labeling & Corporate Branding Settings (อัปโหลดโลโก้, ชื่อระบบ, ข้อมูลติดต่อ)
+    - [x] เพิ่มการตั้งค่า Corporate Branding & White-Labeling ใน System Settings (โลโก้ Navbar, โลโก้หน้า Login, Favicon, ชื่อระบบ, สายด่วนบริการ)
+    - [x] นำฟีเจอร์สีธีมหลัก (`brand_primary_color`) และชื่อบริษัท (`company_name`) ออกตามความต้องการ เพื่อรักษาธีม Indigo/Slate มาตรฐานและป้องกันความซ้ำซ้อนกับตารางบริษัท
+    - [x] ระบบ Live Preview แสดงตัวอย่าง Navbar และ Login Card แบบเรียลไทม์ขณะเปลี่ยนข้อมูล
+    - [x] ระบบแชร์ตัวแปร `$branding` ทั่วทั้งระบบผ่าน `Setting::getBranding()` พร้อม Cache 24 ชั่วโมง และ Invalidate อัตโนมัติเมื่อมีการบันทึก
+    - [x] เชื่อมโยงข้อมูลแบรนด์เข้าสู่ Blade Navigation, Layouts (Guest/User), หน้าล็อกอิน, หน้าจอผู้ใช้ และหน้าพิมพ์ใบงาน P-CAR โดยรักษาความสมส่วนเดิม 100%
+    - [x] ชุดทดสอบอัตโนมัติ `WhiteLabelingTest.php` ผ่านครบถ้วน 100%
+- [x] มาตรการแบ่งแยกหน้าที่และความรับผิดชอบ (Separation of Duties - Option 1):
+  - [x] จำกัดสิทธิ์การเปิดเคสแจ้งซ่อม (`/tickets/create`, `POST /tickets`, และ LINE OA) ให้เฉพาะผู้ใช้งานทั่วไป (Role `user`) เท่านั้น
+  - [x] ป้องกันผลประโยชน์ทับซ้อน (Conflict of Interest) โดยห้ามทีมงานไอที (Tier 1-3) และ Administrator เปิดเคสเอง
+  - [x] หากพยายามเข้าหน้าเปิดเคส จะถูก Redirect ไปยัง Dashboard พร้อมข้อความแจ้งเตือน หรือปฏิเสธคำขอด้วย HTTP 403 Forbidden
+  - [x] เพิ่มชุดทดสอบอัตโนมัติใน `TicketManagementTest.php` ครอบคลุมทุกบทบาท
+- [x] แก้ไขบั๊ก Class "App\Http\Controllers\Team" not found ใน `ReportController.php` (เพิ่ม `use App\Models\Team;`)
+- [x] ปรับปรุงระบบบันทึกประวัติการใช้งาน (Audit Log) สำหรับการตั้งค่าระบบ (Settings Delta Tracking):
+  - [x] แก้ไข `LogAdminActions.php` ให้ดึงค่าคอนฟิกเดิม (`$oldValues`) มาเปรียบเทียบกับค่าใหม่ก่อนบันทึกลง Audit Log
+  - [x] กรองและบันทึกเฉพาะฟิลด์ที่มีการเปลี่ยนแปลงจริงเท่านั้น (พร้อมระบุค่าเดิมและค่าใหม่) โดยไม่บันทึกฟิลด์ที่ไม่มีการปรับปรุง
+  - [x] คัดกรองและตัดคีย์ข้อมูลชั่วคราวออกทั้งหมด (`smtp_verified_token`, `remove_app_logo`, `remove_app_logo_login`, `remove_app_favicon`, รหัสผ่านว่างเปล่า)
+  - [x] ปรับปรุง `AuditLogs/Index.jsx` ให้แสดงผลชื่อภาษาไทยที่ถูกต้องใน `KEY_MAP` พร้อมกรองฟิลด์ที่ไม่ได้เปลี่ยนแปลงออกจากการแสดงผล
+  - [x] เพิ่มชุดทดสอบอัตโนมัติ `test_settings_update_logs_only_actually_changed_fields_in_audit_log` ใน `AuditLogTest.php` ผ่าน 100%
+- [x] ปรับปรุงโครงสร้างหน้าตั้งค่าระบบ (Settings UI Categorization & Polish):
+  - [x] จัดหมวดหมู่หน้า Settings ออกเป็น 3 การ์ดหลัก: Corporate Branding, External Integrations (LINE OA & SMTP), และ System Policies & Maintenance
+  - [x] ปรับการจัดวางการ์ดอัปโหลดโลโก้ (Header Logo, Login Logo, Favicon) ให้อยู่ในแนวระนาบเดียวกัน พร้อมแก้ปัญหา Badge "Commercial Ready" ไม่ให้ตัดบรรทัด
+  - [x] เพิ่มแถบเครื่องมือบันทึกแบบติดตรึงด้านล่าง (Sticky Action Bar) เพื่อความสะดวกในการบันทึกข้อมูล
+- [x] ปรับขนาดและสัดส่วนของปุ่มกรองข้อมูลในหน้า Dashboard ให้เท่ากันทุกปุ่ม ป้องกันข้อความตัดบรรทัดหรือปุ่มบิดเบี้ยว
+- [x] ขยายสิทธิ์การแก้ไขข้อมูลย้อนหลังผ่าน Inline Edit ให้ครอบคลุมช่วงดำเนินงาน Task 2 (Preventive Measure) จนกว่าจะปิดงาน (`done`)
+- [x] ถอดฟังก์ชันสีธีมหลัก (Brand Primary Color) ออกและคืนค่าชุดสีหลักกลับเป็น Indigo/Slate มาตรฐาน
+- [x] ถอดระบบชื่อองค์กร / บริษัท (Company Name) ออกจากการตั้งค่าแบรนด์และการแสดงผลทั่วทั้งระบบ
+- [x] แก้ไขปัญหาไอคอนเบราว์เซอร์ (Favicon) ไม่แสดงผลตามรูปที่อัพโหลด:
+  - [x] นำ `type="image/png"` ออกจาก `<link rel="icon">` ใน `app.blade.php` และปรับ Fallback ให้รองรับไฟล์ .ico, .svg, .webp, .jpg, .png อย่างสมบูรณ์
+  - [x] ขยายการตรวจสอบ Validation ใน `SettingController.php` ให้รองรับ mimes `ico,png,jpg,jpeg,svg,webp` ขนาดไม่เกิน 2MB
+  - [x] เพิ่มระบบ Cache-busting (`?v=...`) ใน `Setting::getBranding()` ป้องกันเบราว์เซอร์จำ Cache เก่า
+  - [x] เพิ่มยูทิลิตี้ `updateBrowserFavicon` ใน `branding.js` และเชื่อมต่อกับ Inertia Router Event (`navigate`, `success`) และ Live Preview เพื่ออัปเดตแท็บเบราว์เซอร์แบบเรียลไทม์ทันที
+  - [x] เพิ่มการ์ดตัวอย่าง "จำลองแท็บเบราว์เซอร์ (Browser Tab & Favicon)" ใน Live Preview Card
+- [x] แก้ไขข้อผิดพลาด SQLSTATE[HY000]: 1366 Incorrect integer value: 'system' for column 'target_id':
+  - [x] กำหนด `$targetId = null` สำหรับ `settings.update` ใน `LogAdminActions.php` เนื่องจากเป็นการปรับแต่งค่าระดับระบบที่ไม่มี entity ID
+  - [x] เพิ่ม Type-safe casting `is_numeric($targetId) ? (int) $targetId : null` ใน Middleware ป้องกันไม่ให้มีค่า String ถูกส่งไปยังคอลัมน์ `unsignedBigInteger` ของ MySQL
+  - [x] อัปเดตชุดทดสอบ `AuditLogTest.php` และ `UserDeactivationAuditLogTest.php` ให้ตรวจสอบ `assertNull($log->target_id)` และผ่านครบ 154/154 เทสต์ 100%
+- [x] ปรับการจัดวางตำแหน่งหัวตาราง (SortableHeader Alignment):
+  - [x] กำหนด `text-left` บน `<th>` และปุ่มเรียงลำดับเป็นค่าเริ่มต้น เพื่อให้เส้นสายตาแนวตั้ง (Vertical Alignment) ตรงกับ Avatar และเนื้อหาใน `<td>` ด้านล่าง
+  - [x] ปรับระยะ Padding ซ้ายขวาของ `<th>` ให้สมดุลพอดีกับ `<td>` (`px-4`)
+  - [x] รองรับ `align="center"` และ `align="right"` อย่างยืดหยุ่นสำหรับคอลัมน์พิเศษ เช่น ปุ่มจัดการสถานะ
+- [x] ปรับปรุงดีไซน์และข้อความส่วนสถานะสุขภาพระบบ (System Diagnostics & Health Cards):
+  - [x] ปรับโฉม 3 การ์ดสไตล์ SaaS Dashboard เพิ่มไอคอนประจำระบบ (Cron, Database, Storage) และปรับชื่อภาษาไทยมาตรฐาน
+  - [x] ปรับ Status Badge ให้สั้นกระชับ ไม่ตัดคำในป้าย (`ปกติ`, `เชื่อมต่อแล้ว`, `พร้อมใช้งาน`)
+  - [x] ปรับรูปแบบเวลาเป็น "ทำงานเมื่อ X นาทีที่แล้ว (HH:mm น.)" และฟอร์แมตวันที่ภาษาไทยตามมาตรฐาน `AGENTS.md`
+  - [x] กำหนดโครงสร้างข้อความและขอบเขตความสูงของการ์ดให้สมดุลเท่ากัน 100% ทั้ง 3 ช่อง
+- [x] แสดงเวอร์ชันของฐานข้อมูล MySQL/MariaDB (Database Version Diagnostics):
+  - [x] ดึง `PDO::ATTR_SERVER_VERSION` ผ่านการเชื่อมต่อฐานข้อมูลใน `SettingController.php`
+  - [x] แสดง Badge `v{version}` บนการ์ดเชื่อมต่อฐานข้อมูลในหน้า System Settings อัตโนมัติ
+- [x] ปรับการจัดแนวหัวตารางและเนื้อหาทั่วทั้งระบบให้เป็นมาตรฐานเดียวกัน (Table Alignment Standardization):
+  - [x] กำหนดหัวตารางและคอลัมน์ข้อมูลทั่วไปทุกตารางให้ชิดซ้าย (Left-align) เพื่อเส้นสายตาที่สม่ำเสมอ
+  - [x] กำหนดคอลัมน์ปุ่มการจัดการ (Actions) ให้ชิดขวาสุด (`text-right`) เสมอ
+  - [x] อัปเดตใน `Teams/Index.jsx`, `Holidays/Index.jsx`, และ `Reports/Index.jsx`
+- [x] ปรับปรุงโครงสร้างส่วนหัวการ์ดสถานะสุขภาพระบบ ป้องกันปัญหาชื่อการ์ดถูกตัด (SaaS Layout):
+  - [x] แยกแถวบนเป็น [ไอคอนซ้าย + Badge ขวา] และแสดงชื่อการ์ดเต็มความกว้างด้านล่าง เพื่อให้อ่านชื่อหัวข้อได้ครบถ้วน
+- [x] ปรับแก้ปัญหาการแสดงผลวันเวลาสำรองข้อมูลถูกตัดทอนในแดชบอร์ด Superadmin:
+  - [x] แยกข้อมูลวันและเวลาออกจากกันใน `DashboardController.php`
+  - [x] แสดงผล 2 บรรทัด (วันที่ภาษาไทย และเวลา `HH:mm:ss น.`) ป้องกันการตัดคำ (`truncate`)
+- [x] ปรับปรุงการ์ดตรวจสอบสถานะสุขภาพระบบสู่ธีมมืดคอนโซล (Deep Slate Console Dark Theme):
+  - [x] ปรับ 3 การ์ด (Cron, Database, Storage) ใน `Settings/Index.jsx` เป็นธีมมืด `bg-slate-900`, `border-slate-800`
+  - [x] เพิ่มไฟนีออนเรืองแสง (Neon Glow) บนไอคอนและ Dark badges เพื่อแยกบริบทการมอนิเตอร์ระดับเซิร์ฟเวอร์ออกจากส่วนตั้งค่าแบบฟอร์ม
+- [x] ปรับปรุงหน้าข้อมูลส่วนตัว (Profile Settings) สู่ Modern Clean & Sleek Aesthetic สไตล์พรีเมียม:
+  - [x] ออกแบบ Hero Header Card พร้อม Avatar ตราสัญลักษณ์ประจำตัว (Initials), จุดไฟสถานะ Active Beacon, ป้ายบทบาทหน้าที่ (Role Badge) และชิปข้อมูลด่วน (สังกัดบริษัท, แผนก, อีเมล, สถานะการยืนยันอีเมล, ประวัติการเข้าสู่ระบบล่าสุด)
+  - [x] จัดวางเลย์เอาต์ Responsive 2 คอลัมน์ที่สมดุล: ฝั่งซ้ายเป็นการ์ดสรุปสถานะบัญชี (Account Identity) และข้อแนะนำความปลอดภัย (Security Best Practices), ฝั่งขวาเป็นแบบฟอร์มพร้อมแถบสลับมุมมอง (Tab Switcher: ทั้งหมด, ข้อมูลส่วนตัว, รหัสผ่าน)
+  - [x] พัฒนาฟอร์มข้อมูลส่วนตัว (Profile Information): อินพุตพร้อมไอคอนนำหน้า, สงวนสิทธิ์บัญชี `administrator` ห้ามแก้ไขชื่อโดยตรงพร้อมแถบคำเตือนสีส้มเพื่อความโปร่งใสของ Audit Log, กล่องเลือกบริษัทและแผนกแบบไดนามิกพร้อมปุ่มสลับระบุแผนกเอง, แถบเตือนยืนยันอีเมลพร้อมปุ่มขอรับอีเมลยืนยันใหม่
+  - [x] พัฒนาฟอร์มความปลอดภัยและรหัสผ่าน (Security & Password): ปุ่มเปิด/ปิดการมองเห็นรหัสผ่าน (Show/Hide Password Toggle) ในทุกช่อง, Dynamic Password Criteria Checklist ตรวจสอบความปลอดภัยแบบเรียลไทม์ (ความยาวอย่างน้อย 8 ตัวอักษร และรหัสผ่านตรงกัน)
+  - [x] ระบบแจ้งเตือนสถานะการบันทึก (Status Alerts) สไตล์โมเดิร์น พร้อมรองรับการแสดงผลทุกขนาดหน้าจอ
+- [x] ปรับปรุงกระบวนการ Manager Review และ Task 2 PCAR (แนวทางแบบ A: ชะลอการรันเลข PCAR และบังคับระบุเหตุผลการยกเลิก):
+  - [x] ชะลอการออกเลขที่เอกสาร `pcar_no` ในขั้นตอนที่หัวหน้า (Manager - Tier 3) เลือกว่า "ต้องการมาตรการป้องกัน" โดยปรับสถานะเป็น `assigned` ส่งต่อให้ทีมเฉพาะทาง
+  - [x] กำหนดให้ออกรหัสเอกสาร `PCAR-YYYYMM-XXXX`, บันทึกเวลา `pcar_opened_at` และผู้เปิด `pcar_opened_by` อัตโนมัติทันทีที่ช่างเฉพาะทาง (Tier 2) กดปุ่ม "▶️ เริ่มดำเนินการป้องกัน (Start Task 2)"
+  - [x] สร้าง Migration เพิ่มฟิลด์ `pcar_cancellation_reason`, `pcar_cancelled_at`, และ `pcar_cancelled_by` ในตาราง `helpdesk_cases`
+  - [x] เพิ่มการตรวจสอบ Validation ใน `TicketController.php` (Action `close`) หากหัวหน้าเปลี่ยนใจกลับมาเลือก "ไม่ต้องการมาตรการป้องกัน" (`requires_preventive_measure = 0`) ในเคสที่เคยกำหนด Task 2 หรือเคยรันเลข PCAR แล้ว จะต้องระบุเหตุผลการยกเลิก (`pcar_cancellation_reason`) เสมอ
+  - [x] จัดการเลข PCAR และสถานะเมื่อยกเลิก: หากมีเลข PCAR แล้วจะคงเลขเดิมไว้เพื่อ Audit Trail และเปลี่ยนสถานะเป็น `cancelled` แต่หากยังเป็นเพียง `assigned` จะบันทึกเหตุผลการยกเลิกพร้อมผู้ยกเลิกและเวลาไว้ชัดเจน
+  - [x] ปรับปรุง UI ใน `Show.jsx`:
+    - กล่องข้อความกรอกเหตุผลการยกเลิกสีแอมเบอร์แบบไดนามิกในฟอร์มของ Manager
+    - ป้ายสถานะบนส่วนหัว `Task 2: รอช่างกดเริ่มงาน` และขีดฆ่าเลข PCAR เมื่อถูกยกเลิก
+    - ข้อความแจ้งเตือนที่ปุ่มเริ่มงานว่า "ระบบจะสร้างเลขที่เอกสาร PCAR อัตโนมัติเมื่อกดเริ่มงาน"
+    - การ์ดสีแดง/กุหลาบแจ้งรายละเอียดการยกเลิกมาตรการป้องกัน (แสดงเหตุผล, ผู้ยกเลิก, วันเวลา)
+    - ปรับปรุงไทม์ไลน์สถานะ Task 2 ในแถบข้างให้รองรับสถานะยกเลิก
+  - [x] เขียน Feature Tests ครอบคลุม 4 กรณีใหม่ใน `TicketManagementTest.php` ผ่านครบ 100% (22/22 เทสต์) และรันชุดทดสอบทั้งระบบ 158/158 เทสต์ผ่านสมบูรณ์
+- [x] พัฒนาระบบลายน้ำเอกสารยกเลิกและการ Re-activate มาตรการป้องกัน (PCAR Watermark & Multiple Review Switching):
+  - [x] เพิ่มลายน้ำสีแดงตรายางกึ่งโปร่งใส (Red Stamp Watermark) ในรายงาน `print.blade.php` เมื่อ PCAR ถูกยกเลิก แสดงหัวข้อ "⚠️ P-CAR ถูกยกเลิก / CANCELLED", สาเหตุที่ยกเลิกตามที่ Tier 3 ระบุ, ชื่อผู้ยกเลิก และวันเวลาที่ยกเลิก โดยไม่ดันความสูงกระดาษและพิมพ์ได้พอดี 1 หน้า Legal
+  - [x] เพิ่มระบบ Re-activate ใน `TicketController.php` (Action `close`): หากหัวหน้าเปลี่ยนใจกลับมาเลือก "ต้องการมาตรการป้องกัน" ในเคสที่เคยมียกเลิกไปแล้ว จะดึงเลข PCAR เดิมกลับมาใช้งานต่อทันที ปรับสถานะกลับเป็น `in_progress` ลบล้างค่าการยกเลิก และบันทึก Audit Comment ลงในใบงานอัตโนมัติ
+  - [x] เพิ่มระบบล็อกการแก้ไข (Done State Lock): ล็อกไม่ให้หัวหน้าแก้ไขหรือสลับผลการตรวจสอบได้อีกหากมาตรการป้องกันถูกปิดงานแล้ว (`preventive_measure === 'done'`) ทั้งฝั่ง Backend และแสดงการ์ดสรุปสถานะสีเขียวล็อกการแก้ไขใน `Show.jsx`
+  - [x] เพิ่มป้ายแจ้งเตือนสีเขียวในฟอร์มของหัวหน้า "🔄 เคสนี้เคยออกเลขที่เอกสาร #... ไว้แล้ว ระบบจะนำเลขเดิมกลับมาดำเนินการต่อ (Re-activate) ทันทีที่บันทึก"
+  - [x] เพิ่ม Feature Tests ครอบคลุม Re-activation, Locking on Done, และการแสดงผลลายน้ำใน `TicketManagementTest.php` ผ่านครบ 100% (25/25 เทสต์) และ Test Suite ทั้งระบบ 161/161 เทสต์ผ่านสมบูรณ์
+- [x] ปรับปรุงระบบตัวกรองและการค้นหาในทุกหน้าให้เป็นแบบตอบสนองทันที (Instant Live Filter & Debounced Search):
+  - [x] ตัวกรองประเภท Dropdown (Status, Priority, Team, Technician, Role, Action, Date) เปลี่ยนข้อมูลในตารางทันทีที่เลือกโดยไม่ต้องกดปุ่มกรอง
+  - [x] ช่องพิมพ์ค้นหา (Search Input) อัปเดตข้อมูลอัตโนมัติด้วยเทคนิค Debounce (350ms) โดยไม่ต้องกดค้นหา พร้อมรองรับการกด Enter เพื่อค้นหาทันที และมีปุ่มเคลียร์คำค้นหา (✕)
+  - [x] ปรับลดปุ่ม submit ("กรองข้อมูล" / "ค้นหา") ที่ซ้ำซ้อนออก พร้อมคงปุ่ม "ล้างค่าตัวกรอง" ไว้อย่างสะอาดตา
+- [x] ปรับปรุงระบบตัวกรองแบบ Pure Dynamic ปราศจากทางตัน (Zero Dead-Ends Filter Options) ทุกหน้า:
+  - [x] ตัวเลือกใน Dropdown แสดงเฉพาะค่าที่มีข้อมูลจริงอยู่ในฐานข้อมูลของหน้านั้น/แท็บนั้นเท่านั้น เพื่อไม่ให้ผู้ใช้เลือกแล้วเจอ 0 รายการ
+  - [x] IT Staff Dashboard (Task 1 & Task 2):
+    - สถานะ (Status): แสดงเฉพาะสถานะที่มีเคสจริง (นับจากชุดข้อมูล Task นั้น)
+    - ความเร่งด่วน (Priority): แสดงเฉพาะระดับความเร่งด่วนที่มีเคสจริง
+    - ทีม (Team): แสดงเฉพาะทีมที่มีเคสจริงใน Task นั้น
+    - ช่าง (Technician): ใน Task 2 แสดงเฉพาะช่างที่มีเคส Task 2 พร้อมตัวเลขนับเคส Task 2 จริง (และซ่อนตัวกรองหากไม่มีช่างใน Task 2), ใน Task 1 แสดงเฉพาะช่างที่มีงาน Active ใน Task 1
+  - [x] จัดการผู้ใช้ทีม IT (Users) และผู้ใช้ทั่วไป (Normal Users): แสดงเฉพาะสถานะที่มีผู้ใช้อยู่จริง (Active, รอการยืนยันอีเมล, Inactive)
+  - [x] ประวัติการใช้งานระบบ (Audit Logs): Dropdown ผู้ใช้แสดงเฉพาะผู้ใช้ที่มีประวัติบันทึกจริง และการกระทำ (Action) แสดงเฉพาะการกระทำที่มีบันทึกจริง
+  - [x] รายงานสถิติ (Reports): Dropdown บริษัทแสดงเฉพาะบริษัทที่มีข้อมูลใบงานจริง
+  - [x] ทดสอบผ่านครบ 161/161 เทสต์ และจัดรูปแบบโค้ดด้วย Pint เรียบร้อย
+- [x] เพิ่มระบบ Cascade Update ชื่อทีมในใบงานอัตโนมัติ (Team Rename Cascade Update):
+  - [x] ใน `TeamController@update`: เมื่อแก้ไขชื่อทีม (`name`) ระบบจะค้นหาใบงานทั้งหมดที่มี `escalated_to_team` เป็นชื่อเดิม แล้วอัปเดตเป็นชื่อใหม่โดยอัตโนมัติทันที
+  - [x] สร้าง Migration ซิงค์ชื่อทีมย้อนหลังสำหรับเคสเดิมในฐานข้อมูล (เช่น Hardware -> Hardware production, Network -> Network production)
+  - [x] เพิ่ม Feature Test `test_updating_team_name_cascades_to_helpdesk_cases` ใน `TeamManagementTest.php` ผ่าน 100%
+- [x] ปรับปรุงและแก้ไขปัญหาไอคอนลูกศรทับซ้อนกับตัวเลขหรือข้อความใน Dropdown `<select>` ทั่วทั้งระบบ:
+  - [x] แก้ไขตัวเลือกจำนวนรายการต่อหน้า (Per Page) ใต้ตารางและส่วนหัวของ Dashboard ทั้งฝั่งผู้ใช้งานทั่วไป (`UserDashboard.jsx`) และทีมไอที (`ItStaffDashboard.jsx`) โดยเปลี่ยนจาก `px-` มาใช้ `pl-2.5 pr-8` (และ `pr-7`)
+  - [x] แก้ไข Dropdown ตัวกรองข้อมูลใน IT Staff Dashboard (สถานะ, ความเร่งด่วน, ทีม, ช่าง) ให้มีระยะห่างขวา (`pl-3 pr-9 cursor-pointer`)
+  - [x] แก้ไข Mobile Sort Dropdown ในหน้ารายการผู้ใช้ทีม IT (`Users/Index.jsx`), ผู้ใช้ทั่วไป (`NormalUsers/Index.jsx`), และทีมงาน (`Teams/Index.jsx`)
+  - [x] แก้ไข Dropdown ตัวกรองในหน้ารายงานสถิติ (`Reports/Index.jsx`) สำหรับเดือน, ปี, บริษัท, ทีม (`pl-3.5 pr-10 cursor-pointer`)
+  - [x] แก้ไข Dropdown การตั้งค่า SLA Warning Threshold ในหน้าตั้งค่าระบบ (`Settings/Index.jsx`)
+  - [x] แก้ไข Dropdown เลือกเสียงแจ้งเตือน (Sound Tone) ใน Navigation Header ทั้งบนเดสก์ท็อปและมือถือ (`navigation.blade.php`)
+- [x] ยกระดับประสบการณ์ผู้ใช้งานตาราง Dashboard และการจัดการข้อมูล (Table UX & Interaction Polish):
+  - [x] **Clickable Table Rows:** แถวของตารางใบงานทั้งบน User Dashboard และ IT Staff Dashboard สามารถคลิกที่แถวเพื่อเปิดดูหน้ารายละเอียดเคสได้ทันที โดยแยกปุ่มการจัดการ (Actions) ออกเพื่อไม่ให้กระทบต่อการคลิก
+  - [x] **Per-Page Items Selector:** ติดตั้งตัวเลือกจำนวนรายการต่อหน้า (10, 25, 50, 100 รายการ) ทั้งใน Desktop Table และ Mobile Cards พร้อมคงค่าไว้ในการเปลี่ยนหน้า
+  - [x] **Location Badges (📍):** แสดงป้ายบอกสถานที่เกิดเหตุพร้อมไอคอนหมุดสีแดงใต้หัวข้อปัญหาในตารางและมุมมองการ์ด พร้อมรองรับการพิมพ์ค้นหาด้วยชื่อสถานที่ในช่อง Search ของทั้งสองแดชบอร์ด
+  - [x] **Closed Ticket SLA Badge:** แสดงป้าย SLA Met (สีเขียว) หรือ SLA Breached (สีแดง) สำหรับเคสที่ปิดแล้วในคอลัมน์ SLA บนแดชบอร์ด เพื่อให้เห็นผลการบริการได้อย่างชัดเจน
+  - [x] **Quick Filter Cards & Layout Polish:** ปรับให้การกดเลือก Quick Filter Cards ล้างค่าตัวกรองก่อนหน้าอัตโนมัติเพื่อป้องกันเงื่อนไขชนกัน และรองรับ `status=all` เพื่อแสดงเคสทั้งหมดทั้งเปิดและปิดงาน
+  - [x] **Task 2 Completed Card Counter:** แสดงสถิติจำนวนเคสที่ยกเลิก P-CAR (`ยกเลิก: x ใบ`) เพิ่มเติมภายในการ์ด Task 2 เสร็จสมบูรณ์
+- [x] ปรับปรุงหน้าแดชบอร์ดสำหรับผู้ใช้งานทั่วไป (User Dashboard Modernization & Mobile FAB):
+  - [x] แสดงคะแนนความพึงพอใจ CSAT (⭐ ดาว) บนแถวเคสที่ปิดงานแล้วในตารางของผู้ใช้
+  - [x] นำคอลัมน์ "หมวดหมู่ (Category)" ออกจากตารางผู้ใช้ เนื่องจากหมวดหมู่ถูกย้ายไปให้ Helpdesk ประเมินในขั้นตอน Triage
+  - [x] เพิ่มปุ่มลอยมุมขวาล่างสำหรับอุปกรณ์มือถือ (+ แจ้งซ่อม: Mobile Floating Action Button) เพื่อความสะดวกในการเปิดเคสแจ้งปัญหา
+- [x] พัฒนาระบบแสดงเหตุผลการยกเลิกเคส (Cancellation Reasons) และระบบ Live Indicator บน Dashboard ทุก Role:
+  - [x] เมื่อมีการยกเลิกเคส (`action === 'cancel'`) บันทึกข้อความประวัติระบบ (System Audit Comment) ลงใน Ticket Comments อัตโนมัติ: `⛔ [ระบบ] ใบงานนี้ถูกยกเลิกโดย [ชื่อ] เนื่องจาก: [เหตุผล]`
+  - [x] Eager load `cancelledBy:id,name` ใน `DashboardController.php` ทั้งฝั่ง User Dashboard และ IT Operations
+  - [x] แสดง Badge และ Tooltip เหตุผลการยกเลิกเคสในตาราง Desktop รวมถึงกล่องข้อความสีเทา/แดงอ่อนใน Mobile Cards ทั้งใน `UserDashboard.jsx` และ `ItStaffDashboard.jsx` (รวมถึง Task 2 PCAR cancellation)
+  - [x] ติดตั้งปุ่มและป้าย `🟢 อัปเดตอัตโนมัติ` พร้อมปุ่มกด Manual Refresh (หมุนแอนิเมชัน) บนส่วนหัวตารางของ `ItStaffDashboard.jsx`, `UserDashboard.jsx`, และ `SuperadminDashboard.jsx` ให้สอดคล้องกันทุก Role
+  - [x] เพิ่ม Feature Test `test_cancelling_ticket_records_cancellation_reason_and_system_comment` ใน `TicketManagementTest.php` ผ่านครบ 100% (164/164 เทสต์ทั้งระบบ)
+- [x] เพิ่มปุ่ม Action ส่งลิงก์รีเซ็ตรหัสผ่าน (Password Reset Link) ในหน้าจัดการผู้ใช้งานทีม IT (`Users/Index.jsx`):
+  - [x] เพิ่มปุ่มสีส้มอำพัน `รีเซ็ตรหัสผ่าน` ในคอลัมน์จัดการของ Desktop Table และ Mobile Cards ให้เป็นมาตรฐานเดียวกันกับหน้าผู้ใช้ทั่วไป (`NormalUsers/Index.jsx`)
+  - [x] เชื่อมต่อกับ Route `users.force_reset_password` และ Controller `UserManagementController@forceResetPassword` พร้อมกล่องยืนยันก่อนส่งและ `preserveScroll: true`
+  - [x] เพิ่ม Feature Tests ใน `UserManagementTest.php` ครอบคลุมสิทธิ์ Administrator และ Manager พร้อมทดสอบป้องกัน Role `user` ทั่วไป ผ่าน 100% (165/165 เทสต์ทั้งระบบ)
+- [x] **ตรวจสอบความพร้อมก่อนขึ้นระบบจริง (Go-Live Audit) และปิดช่องโหว่ความปลอดภัย (1 ธันวาคม 2026):**
+  - [x] **C1 – ตรวจสิทธิ์และสถานะทุก Action ของ `TicketController@updateStatus`:** เพิ่มเมธอด `authorizeStatusAction()`, `canWorkOnTicket()` และ `belongsToAssignedTeam()` (รวมตรรกะตรวจทีมที่เคยซ้ำ 2 จุดเหลือจุดเดียว) — ไม่มีสิทธิ์ตอบ 403, สถานะไม่ถูกต้อง Redirect พร้อมข้อความไทย: `resolve` ได้เฉพาะ `in_progress`, `accept_resolution` ได้เฉพาะผู้แจ้ง/Helpdesk เมื่อ `resolved`, `close` (Manager Review) ได้เฉพาะ Manager เมื่อปิดใบงานแล้ว, `preventive_action` เฉพาะช่าง Tier 2 ของทีม, `close_preventive_measure` เฉพาะ Manager เมื่อ `pending_review`
+  - [x] **C2 – จำกัดสิทธิ์ `TicketController@assign` (Triage):** เฉพาะ Helpdesk, Manager และ Administrator (ผู้ใช้ทั่วไปได้ 403) และบล็อกใบงานที่ถูกยกเลิกแล้ว
+  - [x] **C3 – บัญชีที่ถูกระงับเข้าสู่ระบบไม่ได้:** `LoginRequest` ใช้ `Auth::attemptWhen` (แจ้ง "บัญชีถูกระงับ" เฉพาะเมื่อรหัสผ่านถูก), เพิ่ม Middleware `EnsureUserIsActive` ตัด Session ที่ค้างอยู่ทันที (ยกเว้นโหมด Impersonation), เพิ่ม Cast `is_active => boolean` และเมธอด `User::isSuspended()`
+  - [x] **H1 – จำกัดสิทธิ์ Manager ในหน้าจัดการทีม IT:** Manager ปรับได้เฉพาะบทบาท (`user`, `helpdesk`, `technician` และ legacy `team_*`) ห้ามแตะบัญชี Administrator/Manager, ห้ามแก้อีเมล/รหัสผ่าน/ชื่อ/สถานะบัญชี, การสร้างและลบบัญชี IT สงวนให้ Administrator — ปรับ `Users/Index.jsx` (ปุ่ม "ปรับบทบาท", ซ่อนปุ่มเพิ่ม/ลบ, จองพื้นที่ปุ่มให้ตรงแนว) และ `Users/Edit.jsx` (ล็อกฟิลด์ที่ไม่มีสิทธิ์)
+  - [x] **H2 – ลบ/ระงับผู้ใช้ทั่วไปได้เฉพาะ Administrator:** `NormalUserController@destroy` และซ่อนปุ่มลบใน `NormalUsers/Index.jsx` (ปรับเทสต์เดิมที่อนุญาต Helpdesk ลบให้ตรงตามกฎ)
+  - [x] **H3 – จำกัดการส่งข้อความในใบงาน:** ผู้ใช้ทั่วไปส่งข้อความได้เฉพาะใบงานของตนเอง และปิดการส่งข้อความเมื่อใบงานปิดหรือยกเลิกแล้ว
+  - [x] **H4 – ความปลอดภัย LINE OA:** หน้าผูกบัญชี (LIFF) ส่ง ID Token ไปตรวจกับ LINE (`api.line.me/oauth2/v2.1/verify`) แทนการเชื่อ `line_user_id` จากหน้าเว็บ, จำกัด 5 ครั้ง/นาที, บล็อกบัญชีที่ถูกระงับ, ย้ายการผูกบัญชีเดิมแทนการเกิด Error 500 และคำสั่ง "เช็คสถานะ" ต้องผูกบัญชีก่อน (ผู้ใช้ทั่วไปเห็นเฉพาะเคสของตนเอง)
+  - [x] **H5 – รองรับ `config:cache`:** ย้ายค่า LINE ไปที่ `config/services.php` (`services.line.*`) และเลิกเรียก `env()` นอกไฟล์ config (รวมถึง `AppServiceProvider`) เพิ่มตัวแปร `LINE_LIFF_ID` และ `LINE_LOGIN_CHANNEL_ID` ใน `.env.example`
+  - [x] **H6 – อัปเดต Dependencies ที่มีช่องโหว่:** Laravel 13.31 → 13.44.1, league/commonmark 2.10.10, Symfony คงอยู่สาย 7.4.x (`composer audit` = 0) และ `npm audit fix` แบบไม่ใช้ `--force` (vite 8.4.0, concurrently 10.0.7 → `npm audit` = 0)
+  - [x] เพิ่ม Feature Tests: `TicketAuthorizationTest`, `InactiveUserAccessTest`, `ManagerUserAuthorizationTest`, `TicketCommentAuthorizationTest`, `LineAccountLinkTest`
+- [x] **หน้าสถานะระบบ (System Status) สำหรับ Administrator:**
+  - [x] สร้าง `SystemStatusService` + `SystemStatusController` + `SystemStatus/Index.jsx` (Route `system_status.index`) ตรวจแบบอ่านอย่างเดียว 6 หมวด: โปรแกรม, ค่าความปลอดภัย, ฐานข้อมูล, Backup, งานอัตโนมัติ (Cron Heartbeat / Queue ค้าง / Failed Jobs) และพื้นที่และไฟล์ (Disk, สิทธิ์ 777, storage:link, ขนาด Log)
+  - [x] แต่ละแถวมีป้าย ปกติ / ควรตรวจ / ผิดปกติ / ข้อมูล พร้อมคำแนะนำวิธีแก้ และกล่องสรุปปัญหาด้านบน ปุ่ม "ตรวจใหม่" (Partial Reload)
+  - [x] เพิ่มเมนู "สถานะระบบ (Status)" ในกลุ่ม System ของ Navbar ทั้งเดสก์ท็อปและมือถือ และ Feature Test `SystemStatusTest`
+- [x] **เปิดใช้งาน HTTPS บน Server จริง:**
+  - [x] `bootstrap/app.php`: `trustProxies` เฉพาะ Loopback (`127.0.0.1`, `::1`) สำหรับ X-Forwarded-For/Port/Proto (ไม่เชื่อ X-Forwarded-Host เพื่อป้องกัน Host Header Injection ในลิงก์รีเซ็ตรหัสผ่าน)
+  - [x] `AppServiceProvider`: บังคับ `URL::forceScheme('https')` เมื่อ `APP_URL` เป็น https ป้องกัน Mixed Content และ Feature Test `HttpsProxyTest`
+  - [x] ติดตั้ง SSL แบบ Self-signed (มี SAN, หมดอายุ 5 มีนาคม 2029) บน CloudPanel และกระจายผ่าน GPO "Default Domain Policy" → Trusted Root Certification Authorities ของ Domain `SKTHAI.LOCAL` (Let's Encrypt ใช้ไม่ได้เพราะโดเมนเป็น DNS ภายใน)
+  - [x] ตั้งค่า `.env` บน Server: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://itdeskservice-demo.com`, `SESSION_SECURE_COOKIE=true` — ผ่าน 222/222 เทสต์ทั้งระบบ
+- [x] **Go-Live Audit ระดับ MEDIUM (M1–M8) และงานดูแล Server หลังเปิดใช้งานจริง (1 ธันวาคม 2026):**
+  - [x] **M1 – ตรวจคะแนน CSAT:** `rating` ต้องเป็นจำนวนเต็ม 1–5 (`feedback` ไม่เกิน 1,000 ตัวอักษร) ผู้แจ้งต้องให้คะแนนเมื่อกดรับงาน ส่วน Helpdesk กดรับแทนได้โดยไม่ต้องให้คะแนน
+  - [x] **M2 – ไม่ส่งข้อมูลติดต่อของเจ้าหน้าที่ไปหน้าใบงาน:** `tickets.show` โหลดผู้ใช้ที่เกี่ยวข้องเฉพาะ `id`, `name`, `role` และสำหรับผู้แจ้ง (Role `user`) แทนชื่อเจ้าหน้าที่ทุกคนด้วย "ทีมงานไอที" ตั้งแต่ฝั่ง Server (`TicketShowPrivacyTest`)
+  - [x] **M3 – เลิกใช้ Tailwind CDN:** หน้าพิมพ์ P-CAR Form 4 และหน้า LIFF ใช้ `resources/css/standalone.css` + `tailwind.standalone.config.js` ที่ build ด้วย Vite (โหลดหลัง `<style>` ของหน้าพิมพ์ ตำแหน่งทุกองค์ประกอบตรงกับเดิม) และเพิ่มฟอนต์สำรอง Tahoma / Leelawadee UI (`StandalonePageAssetsTest`)
+  - [x] **M4 – ไฟล์แนบเป็น Private:** รูปแนบใบงานและข้อความเก็บที่ disk `local` (`storage/app/private`) และเปิดผ่าน `TicketFileController` (`files.attachment`, `files.comment`, `files.ticket`) ที่ตรวจ `HelpdeskCase::isVisibleTo()` พร้อมคำสั่ง `attachments:make-private [--dry-run]` ย้ายไฟล์เดิม (บน Server ย้ายแล้ว 20 ไฟล์ + ไฟล์กำพร้า 3 ไฟล์) (`TicketFileAccessTest`)
+  - [x] **M5 – เปิดเคสผ่าน LINE ใช้เลขรันเดียวกับเว็บ** และบันทึกบริษัทของผู้แจ้ง
+  - [x] **M6 – เลขใบงาน/P-CAR ไม่ชนกัน:** `TicketNumberService` ออกเลข `IT-YYYYMM-XXXX` / `PCAR-YYYYMM-XXXX` และลองเลขถัดไปเมื่อ Unique Index ปฏิเสธ (สูงสุด 5 ครั้ง) แทนการตอบ 500 (`TicketNumberServiceTest`)
+  - [x] **M7 – Backup นอก Server และทดสอบ Restore:**
+    - [x] ตั้ง `BACKUP_ARCHIVE_PASSWORD` บน Server (ไฟล์ Backup เข้ารหัส AES-256 ตั้งแต่ `2026-12-01-16-59-35.zip`) และจดรหัสเก็บไว้นอก Server
+    - [x] โน้ตบุ๊กผู้ดูแลดึง Backup ทุกวันผ่าน Task Scheduler `ITDeskService Backup Pull` (`pull-backup.ps1`, SSH Key เฉพาะ, ตรวจขนาดไฟล์, เก็บ 60 วัน)
+    - [x] ทดสอบ Restore บนโน้ตบุ๊กสำเร็จใน 202 วินาที: ใบงาน 15, ผู้ใช้ 13, ไฟล์แนบที่อ้างถึง 20/20 ครบ, ภาษาไทยถูกต้อง, ไม่มี Migration ค้าง
+  - [x] **M8 – ถอด `@tailwindcss/vite` (Tailwind v4) ที่ไม่ได้ใช้:** เหลือ Tailwind 3.4.19 ชุดเดียว ไฟล์ build เหมือนเดิมทุกไบต์
+  - [x] **สิทธิ์ไฟล์แนบระหว่าง PHP-FPM กับ SSH/Cron:** disk `local` สร้างไฟล์ `0660` / โฟลเดอร์ `0770` (`config/filesystems.php`) และหน้าสถานะระบบเพิ่มแถว "โฟลเดอร์ไฟล์แนบ (attachments, comments)" บน Server แก้โฟลเดอร์เดิมด้วย `chmod 2770`
+  - [x] **Queue Worker บน Server:** พบอีเมลแจ้งเตือน SLA ค้างในคิว 142 งาน (16–20 ต.ค.) ที่ไม่เคยถูกส่ง ล้างคิวแล้วเพิ่ม Cron `queue:work --stop-when-empty --max-time=55 --tries=3` ทุกนาที (คู่กับ `schedule:run`)
+  - [x] อัปเดต `docs/deployment_guide.md`: Crontab 2 บรรทัด, ตารางงานตามเวลาจริง, สิทธิ์ผู้ใช้บน Server, การเข้ารหัส/สำเนานอก Server/ขั้นตอน Restore และปัญหาที่พบบ่อยใหม่
+  - [x] **S4 – ถอดสิทธิ์ "ทุกคนเขียนได้" (777) ออกจาก `storage` และ `bootstrap/cache`:** ใช้ `chmod o-w` 2 รอบตามเจ้าของไฟล์ (รอบแรกด้วยผู้ใช้ SSH `itdeskservice` รอบสองด้วย Site User `itdeskservice-demo`) ผล `storage` = `775` และไม่เหลือไฟล์ที่ทุกคนเขียนได้ (`find ... -perm -o+w` = 0)
+  - [x] **ลบ Backup เก่าที่ไม่ได้เข้ารหัสบน Server** 25 ไฟล์ (1 พ.ย. – 1 ธ.ค. 00:00 น., ราว 950 MB) เหลือเฉพาะไฟล์ที่เข้ารหัสตั้งแต่ `2026-12-01-16-59-35.zip`
+  - [x] **SSH Key สำหรับดึง Backup ถูกเขียนทับ:** Key ที่เพิ่มด้วยมือใน `~/.ssh/authorized_keys` หายไป จึงเพิ่มใหม่ผ่าน CloudPanel → Site → SSH/FTP → SSH Keys เพื่อไม่ให้ถูกเขียนทับอีก และรัน Task ดึง Backup ผ่านอีกครั้ง
+  - [x] **รหัส Backup:** ผู้ใช้ตัดสินใจคงรหัส 10 ตัวที่ตั้งไว้ (ไม่บังคับ 16 ตัว) พร้อมสคริปต์ `check-backup-password.ps1` บนโน้ตบุ๊กสำหรับตรวจว่ารหัสที่จดไว้เปิดไฟล์ Backup ล่าสุดได้
 
+- [ ] **Go-Live Audit รอบที่ 2 (1 ธันวาคม 2026 หลังเปิดใช้งานจริง) – งานที่ต้องแก้:**
+  - **ผลรวม:** ไม่พบปัญหาระดับ CRITICAL / HIGH · `composer audit` และ `npm audit` ไม่พบช่องโหว่ · เทสต์ 242/242 ผ่าน · Production: http→https 301, Cookie `secure`+`httponly`, `.env`/`.git` = 404, ไม่มี Directory Listing, ไม่มี Stack Trace, หน้า `/login` p50 0.098 วินาที
+  - [x] **A1 (MEDIUM) – ช่อง "รายละเอียดสาเหตุ" (`root_cause_detail`) Error 500 เมื่อยาวเกิน 255 ตัวอักษร:** คอลัมน์เป็น `VARCHAR(255)` (migration `2026_09_17_081204_add_pcar_fields_to_helpdesk_cases_table.php`) แต่ `TicketController@updateStatus` ตรวจเพียง `nullable|string` และ `Tickets/Show.jsx` ไม่มี `maxLength` เมื่อ MySQL `strict => true` จะปฏิเสธข้อมูล ช่างเห็น Error 500 และข้อความที่พิมพ์หาย → เพิ่ม `max:255` + ข้อความแจ้งเตือนภาษาไทย + `maxLength` / ตัวนับตัวอักษรในหน้าเว็บ + Feature Test
+  - [x] **A2 (LOW) – ช่องข้อความยาวไม่จำกัดความยาว:** `resolution_notes`, `why_1`–`why_3`, `cancellation_reason` (`TicketController.php` ~บรรทัด 309–316) และ `message` ของ Comment (`TicketCommentController.php:29`) เป็นคอลัมน์ `TEXT` (64 KB ≈ 21,000 ตัวอักษรภาษาไทย) หากเกินจะ Error 500 → กำหนด `max` ที่เหมาะสม (เช่น 5,000) ทั้ง Server และหน้าเว็บ
+  - [ ] **A3 (LOW · ยังไม่ยืนยัน) – แพ็กเกจสำหรับพัฒนาอาจติดตั้งบน Production:** พบโฟลเดอร์ `storage/inertia-devtools/` บน Server → ตรวจด้วย `composer show laravel/boost` หากพบให้รัน `composer install --no-dev --optimize-autoloader` และลบ `storage/inertia-devtools/`, `storage/logs/browser.log`, `storage/app/backup-temp`
+  - [ ] **A4 (LOW) – ไม่มี Security Header `Strict-Transport-Security` และ `Content-Security-Policy`:** ปัจจุบันมีเฉพาะ `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` → เพิ่ม HSTS (เริ่มจาก `max-age` สั้น) ใน Vhost ของ CloudPanel และพิจารณา CSP แบบ Report-Only ก่อน
+  - [ ] **A5 (LOW · ยังไม่ยืนยัน) – `laravel.log` ไม่มีการตัดไฟล์ (ขนาด 1.7 MB):** ตั้ง `LOG_STACK=daily` (และ `LOG_DAILY_DAYS`) ใน `.env` บน Server แล้ว `php artisan config:clear`
+  - [x] **A6 (LOW) – อัปโหลดโลโก้แบบ SVG ได้ (`SettingController.php:134-136`):** SVG ฝังสคริปต์ได้ ความเสี่ยงต่ำเพราะเฉพาะ Administrator → พิจารณาตัด `svg` ออกจาก `mimes` หรือ Sanitize ไฟล์
+  - [x] **A7 (เสร็จ 2 ธ.ค. 2026: Promote/Demote, Notification, AuditLog และจำกัดตาม managedTeams) – Manager ยังไม่ถูกจำกัดตาม `managedTeams`** เมื่อเลื่อน/ลดบทบาท และยังไม่บล็อกเมื่อมีเคสค้าง
+  - [ ] **ยังตรวจไม่ได้ (NOT VERIFIED):** เวลาตอบสนองของหน้าที่ต้อง Login (p95/p99) และสิทธิ์ผู้ใช้ MySQL บน Server (`SHOW GRANTS` – Least Privilege)
+  - [ ] **ปรับปรุงระยะยาว:** แยก `Tickets/Show.jsx` (2,394 บรรทัด) และ `Dashboard/ItStaffDashboard.jsx` (2,052 บรรทัด) เป็น Component ย่อย, อัปเดตแพ็กเกจระดับ minor (เช่น `spatie/laravel-backup` 10.5.1, `inertiajs/inertia-laravel` 3.8.0) และเขียนขั้นตอน Rollback (`git checkout <commit>` เพราะ `public/build` ถูก commit ไว้แล้ว)
 
+---
+
+## 📌 รายการรอพิจารณาและเปิด Issue (Pending Issues & Proposals)
+
+### Issue #1: การกำหนดสิทธิ์การจัดการบัญชี, การเลื่อนขั้น (Promote) และลดบทบาท (Demote) พนักงาน IT
+- **สถานะและข้อสรุปความต้องการ (Requirements Finalized):**
+  - **1. บัญชีผู้ใช้งานทั่วไป (Normal Users):**
+    - ให้ผู้ใช้งานสมัครบัญชีเองผ่านระบบลงทะเบียน (`/register`) พร้อมตรวจสอบโดเมนอีเมลบริษัทและยืนยันอีเมล
+    - สงวนสิทธิ์การสร้าง (`create/store`), แก้ไขข้อมูล (`edit/update`), ลบ/ระงับบัญชี (`destroy`), และนำเข้า CSV (`import`) ให้เฉพาะ **Administrator** เท่านั้น
+    - **Helpdesk (Tier 1) และ Manager (Tier 3)** ทำได้เฉพาะ **"ส่งลิงก์รีเซ็ตรหัสผ่าน" (Force Reset Password)** เท่านั้น (ตัดสิทธิ์ `destroy` ของ Helpdesk/Manager ออกเพื่อความปลอดภัย)
+  - **2. บัญชีทีมงานไอที (IT Users):**
+    - การสร้าง (`create/store`), แก้ไข (`edit/update`), และลบ (`destroy`) ในหน้ารายการทีม IT (`users`) ทำได้เฉพาะ **Administrator** เท่านั้น
+    - Tier 3 Manager ไม่ต้องสร้างบัญชีเอง แต่จะใช้วิธีเลื่อนขั้นผู้ใช้งาน (Promote) จากบัญชีผู้ใช้ทั่วไปแทน
+  - **3. ฟังก์ชันเลื่อนขั้นผู้ใช้ทั่วไปเป็นทีมงาน IT (Promote to IT Staff):**
+    - เพิ่มปุ่ม Action **"เลื่อนเป็นทีม IT"** ในหน้า `NormalUsers/Index.jsx` ให้ Administrator และ Tier 3 Manager
+    - มี Modal ให้เลือก Role ปลายทาง และเลือกสังกัดทีม (กรณีเป็นช่าง):
+      - **Tier 3 Manager:** เลื่อนขั้นได้เฉพาะเป็น `helpdesk` หรือ `technician` (หากเลือก technician ต้องเลือกทีมที่ตนเองกำกับดูแล `managedTeams` เท่านั้น ป้องกัน Privilege Escalation)
+      - **Administrator:** เลื่อนขั้นเป็นบทบาทใดก็ได้ และเลือกทีมใดก็ได้
+    - **Security & Business Rules:**
+      - บัญชีเป้าหมายต้องเป็น `role === 'user'`, บัญชี Active และยืนยันอีเมลแล้ว
+      - ตรวจสอบ Separation of Duties: **ห้ามเลื่อนขั้นหากผู้ใช้มีใบงานที่ตนเองแจ้งซ่อมค้างอยู่** (`whereNotIn('status', ['closed', 'cancelled'])`) เพื่อป้องกันผลประโยชน์ทับซ้อน
+    - **Notification & Audit:**
+      - ส่งอีเมลแจ้งเตือนผู้ใช้งานเมื่อได้รับการเลื่อนขั้น (`PromotedToItStaffNotification`)
+      - บันทึกประวัติลง `AuditLog` (Action: `PROMOTE`, ระบุ Role เดิม, Role ใหม่, ทีมที่สังกัด)
+  - **4. ฟังก์ชันลดบทบาทพนักงาน IT กลับเป็นผู้ใช้ทั่วไป (Demote to Normal User):**
+    - เพิ่มปุ่ม Action **"ลดเป็นผู้ใช้ทั่วไป"** ในหน้ารายการทีม IT (`Users/Index.jsx`)
+    - **Administrator:** สามารถลดบทบาทพนักงาน IT คนใดก็ได้กลับเป็น `user`
+    - **Tier 3 Manager:** สามารถลดบทบาทกลับเป็น `user` ได้เฉพาะกับ Helpdesk และช่างเทคนิคที่สังกัดอยู่ในทีมที่ตนเองกำกับดูแลเท่านั้น
+    - เมื่อลดบทบาท ให้ปลดสมาชิกออกจากทีม (`team_user`) อัตโนมัติ พร้อมส่งอีเมลแจ้งเตือนและบันทึก `AuditLog` (Action: `DEMOTE`)
+- **สิ่งที่ต้องดำเนินการในขั้นตอนถัดไป (Implementation Checklist):**
+  - [x] ปรับแก้ `NormalUserController@destroy`: จำกัดสิทธิ์ลบ/ระงับบัญชีผู้ใช้ทั่วไปให้เฉพาะ Administrator เท่านั้น (Helpdesk และ Manager ถูกปฏิเสธด้วย 403) — ทำใน Go-Live Audit (H2)
+  - [x] ซ่อนปุ่มลบใน `NormalUsers/Index.jsx` หากผู้ใช้งานไม่ใช่ Administrator — ทำใน Go-Live Audit (H2)
+  - [x] สร้าง Route และ Controller Method สำหรับ Promote (`POST /normal_users/{user}/promote`)
+  - [x] สร้าง Route และ Controller Method สำหรับ Demote (`POST /users/{user}/demote`)
+  - [x] สร้าง Notification สำหรับส่งอีเมลแจ้งการเลื่อนขั้น/ลดบทบาท (`PromotedToItStaffNotification`, `DemotedFromItStaffNotification`)
+  - [x] สร้าง Modal UI สำหรับ Promote บน `NormalUsers/Index.jsx` (เลือก Role และทีมที่ Manager ดูแล)
+  - [x] ปรับปรุงสิทธิ์ใน `UserManagementController` (จำกัดการ create/destroy เฉพาะ Administrator; Manager แก้ไขได้เฉพาะบทบาทของ Helpdesk/ช่าง ห้ามแตะบัญชี Administrator/Manager) — ทำใน Go-Live Audit (H1)
+  - [x] จำกัดให้ Manager ปรับบทบาทได้เฉพาะพนักงานในทีมที่ตนกำกับดูแล (`managedTeams`) และบล็อกการเลื่อนขั้นเมื่อมีเคสค้าง (ยังไม่ทำ — ปัจจุบัน Manager ปรับบทบาท Helpdesk/ช่างได้ทุกคน)
+  - [x] สร้าง Feature Tests ครอบคลุม Promote, Demote, สิทธิ์ของ Tier 3 / Helpdesk / Admin และการบล็อกผู้ใช้ที่มีเคสค้าง
+
+### [x] Issue #2: ปุ่ม Action สำหรับการส่งลิงก์รีเซ็ตรหัสผ่าน ควรอยู่ที่ไหน (ดำเนินการเรียบร้อยแล้ว)
+- **สรุปการดำเนินการ:**
+  - วางปุ่ม Action `รีเซ็ตรหัสผ่าน` สีส้มอำพัน (`bg-amber-50 text-amber-700`) ในคอลัมน์จัดการของหน้ารายการทีม IT (`Users/Index.jsx`) ทั้งในตาราง Desktop Table และ Mobile Cards ให้สอดคล้องเป็นมาตรฐานเดียวกันกับหน้าผู้ใช้งานทั่วไป (`NormalUsers/Index.jsx`) 100%
+  - เพิ่ม Feature Test ครอบคลุมความปลอดภัยและการส่งลิงก์ใน `UserManagementTest.php` ผ่านครบถ้วน
+
+### [x] Issue #3: ตำแหน่งการวางข้อมูล Location และแจ้งแทนใคร ควรวาง Layout แบบไหน (ดำเนินการเรียบร้อยแล้ว)
+- **สรุปการดำเนินการ (Context-based Layout):**
+  - สร้าง Component กลาง `TicketContextMeta.jsx` แยกข้อมูลเป็นบรรทัดตามบริบท: กลุ่มบุคคล (`👤 ผู้แจ้ง (แผนก) ↳ แจ้งแทน ชื่อ`) และกลุ่มสถานที่ (`📍 สถานที่`) ทุกช่องจำกัดความยาว (Truncate) พร้อม Hover Tooltip (`title`)
+  - `ItStaffDashboard.jsx`: ตาราง Desktop ล็อกชื่อเรื่อง 1 บรรทัด + บุคคล 1 บรรทัด + สถานที่ 1 บรรทัด (สูงสุด 3 บรรทัด) และ Mobile Cards จำกัดชื่อเรื่อง 2 บรรทัด (`line-clamp-2`)
+  - `UserDashboard.jsx`: ซ่อนชื่อผู้แจ้ง (เป็นผู้ใช้เอง) ตาราง Desktop แสดง `📍 สถานที่` และ `แจ้งแทน` ในบรรทัดเดียว (`layout="inline"`) ส่วน Mobile Cards แสดงแยกบรรทัด
+  - เปลี่ยนป้ายสีม่วง "แจ้งแทน" เป็นข้อความสีม่วงต่อท้ายชื่อผู้แจ้ง เพื่อลดความรกของแถวตาราง
+
+### [x] Issue #4: การปรับปรุงการแสดงผลคอลัมน์ "สถานะ (Status & SLA)" บน Dashboard (ดำเนินการเรียบร้อยแล้ว)
+- **แนวทางที่เลือก:** ทางเลือกที่ 1 + 2 รวมกัน (Compact Two-tier + ย้ายสถานะ PCAR ไปผูกกับคอลัมน์ Ticket No)
+- **สรุปการดำเนินการ (`ItStaffDashboard.jsx`):**
+  - คอลัมน์สถานะเหลือไม่เกิน 2 บรรทัด: ป้ายสถานะใบงาน 1 ป้าย ตามด้วยข้อความ SLA ตัวเล็กมีจุดสี หรือเหตุผลการยกเลิก (กรณีเคสถูกยกเลิก ชี้เมาส์ดูข้อความเต็มและผู้ยกเลิก)
+  - `renderSlaStatus()` เปลี่ยนจาก Pill เป็นข้อความ Inline: แดงกะพริบเมื่อเกิน SLA, ส้มกะพริบเมื่อเหลือไม่เกิน 1 ชม., เทาเมื่อยังเหลือเวลา, เขียว/แดงสำหรับเคสที่ส่งมอบหรือปิดแล้ว (ตาม/เกิน SLA)
+  - เพิ่ม `renderPcarInfo()` แสดงเลข `#PCAR-xxxx` คู่กับสถานะ Task 2 (ตัดคำนำหน้า "PCAR:") ใต้เลขใบงานทั้งตาราง Desktop และการ์ดมือถือ เหตุผลยกเลิก Task 2 แสดงเป็น ⚠️ บนป้ายพร้อม Tooltip (มือถือยังแสดงกล่องเหตุผลเต็ม)
+  - ตรวจในเบราว์เซอร์ทั้ง Desktop และ Mobile (375px) ด้วยบัญชี Manager และ Build Production Assets ใหม่
