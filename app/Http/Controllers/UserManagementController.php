@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\Team;
 use App\Models\User;
+use App\Notifications\DemotedFromItStaffNotification;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rule;
@@ -228,6 +233,59 @@ class UserManagementController extends Controller
         $user->update($updateData);
 
         return redirect()->route('users.index')->with('success', 'อัปเดตข้อมูลผู้ใช้งานเรียบร้อยแล้ว');
+    }
+
+    /**
+     * ลดบทบาททีมงาน IT กลับเป็นผู้ใช้ทั่วไป: ปลดออกจากทีมทั้งหมด ส่งอีเมลแจ้ง และบันทึก AuditLog (DEMOTE)
+     */
+    public function demote(Request $request, User $user): RedirectResponse
+    {
+        $this->authorizeAdminOrManager();
+        $this->authorizeManageableTarget($user);
+
+        $actor = $request->user();
+
+        if ($user->role === 'user') {
+            abort(404);
+        }
+
+        if ($user->id === $actor->id) {
+            return back()->with('error', 'ไม่สามารถลดบทบาทของตัวเองได้');
+        }
+
+        if (! $actor->isAdministrator()) {
+            // Manager ลดบทบาทได้เฉพาะ Helpdesk/ช่างที่สังกัดทีมซึ่งตนกำกับดูแล
+            $managedTeamIds = $actor->managedTeams()->pluck('id');
+            if (! $user->teams()->whereIn('teams.id', $managedTeamIds)->exists()) {
+                abort(403, 'Manager ลดบทบาทได้เฉพาะพนักงานในทีมที่ตนกำกับดูแลเท่านั้น');
+            }
+        }
+
+        $oldRole = $user->role;
+        $teamNames = $user->teams()->pluck('teams.name')->all();
+
+        DB::transaction(function () use ($user, $actor, $oldRole, $teamNames): void {
+            $user->update(['role' => 'user']);
+            $user->teams()->detach();
+            Team::where('manager_id', $user->id)->update(['manager_id' => null]);
+
+            AuditLog::create([
+                'user_id' => session('impersonated_by') ?: $actor->id,
+                'action' => 'DEMOTE',
+                'target_type' => 'users.demote',
+                'target_id' => $user->id,
+                'changes' => [
+                    'role' => 'user',
+                    'teams_removed' => $teamNames,
+                    'action_note' => 'ลดบทบาททีมงาน IT กลับเป็นผู้ใช้ทั่วไป',
+                ],
+                'old_values' => ['role' => $oldRole],
+            ]);
+        });
+
+        $user->notify(new DemotedFromItStaffNotification);
+
+        return redirect()->route('users.index')->with('success', 'ลดบทบาท '.$user->name.' เป็นผู้ใช้ทั่วไปเรียบร้อยแล้ว');
     }
 
     public function destroy(User $user)

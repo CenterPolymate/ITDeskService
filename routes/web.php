@@ -57,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // User Management
     Route::post('users/{user}/force-reset-password', [UserManagementController::class, 'forceResetPassword'])->name('users.force_reset_password');
+    Route::post('users/{user}/demote', [UserManagementController::class, 'demote'])->name('users.demote');
     Route::get('users/export', [UserManagementController::class, 'export'])->name('users.export');
     Route::resource('users', UserManagementController::class)->except(['show']);
     Route::post('normal_users/import', [NormalUserController::class, 'import'])->name('normal_users.import');

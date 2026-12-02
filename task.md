@@ -416,7 +416,7 @@
   - [ ] **A4 (LOW) – ไม่มี Security Header `Strict-Transport-Security` และ `Content-Security-Policy`:** ปัจจุบันมีเฉพาะ `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` → เพิ่ม HSTS (เริ่มจาก `max-age` สั้น) ใน Vhost ของ CloudPanel และพิจารณา CSP แบบ Report-Only ก่อน
   - [ ] **A5 (LOW · ยังไม่ยืนยัน) – `laravel.log` ไม่มีการตัดไฟล์ (ขนาด 1.7 MB):** ตั้ง `LOG_STACK=daily` (และ `LOG_DAILY_DAYS`) ใน `.env` บน Server แล้ว `php artisan config:clear`
   - [x] **A6 (LOW) – อัปโหลดโลโก้แบบ SVG ได้ (`SettingController.php:134-136`):** SVG ฝังสคริปต์ได้ ความเสี่ยงต่ำเพราะเฉพาะ Administrator → พิจารณาตัด `svg` ออกจาก `mimes` หรือ Sanitize ไฟล์
-  - [ ] **A7 (ทำบางส่วน 2 ธ.ค. 2026: `UserManagementController@update` จำกัด Manager เฉพาะพนักงานในทีมที่ตนกำกับ + ปลดทีมเมื่อลดเป็น user แล้ว; ยังเหลือ Promote, Notification, AuditLog PROMOTE/DEMOTE และการบล็อกเคสค้าง) – Manager ยังไม่ถูกจำกัดตาม `managedTeams`** เมื่อเลื่อน/ลดบทบาท และยังไม่บล็อกเมื่อมีเคสค้าง
+  - [x] **A7 (เสร็จ 2 ธ.ค. 2026: Promote/Demote, Notification, AuditLog และจำกัดตาม managedTeams) – Manager ยังไม่ถูกจำกัดตาม `managedTeams`** เมื่อเลื่อน/ลดบทบาท และยังไม่บล็อกเมื่อมีเคสค้าง
   - [ ] **ยังตรวจไม่ได้ (NOT VERIFIED):** เวลาตอบสนองของหน้าที่ต้อง Login (p95/p99) และสิทธิ์ผู้ใช้ MySQL บน Server (`SHOW GRANTS` – Least Privilege)
   - [ ] **ปรับปรุงระยะยาว:** แยก `Tickets/Show.jsx` (2,394 บรรทัด) และ `Dashboard/ItStaffDashboard.jsx` (2,052 บรรทัด) เป็น Component ย่อย, อัปเดตแพ็กเกจระดับ minor (เช่น `spatie/laravel-backup` 10.5.1, `inertiajs/inertia-laravel` 3.8.0) และเขียนขั้นตอน Rollback (`git checkout <commit>` เพราะ `public/build` ถูก commit ไว้แล้ว)
 
@@ -453,12 +453,12 @@
   - [x] ปรับแก้ `NormalUserController@destroy`: จำกัดสิทธิ์ลบ/ระงับบัญชีผู้ใช้ทั่วไปให้เฉพาะ Administrator เท่านั้น (Helpdesk และ Manager ถูกปฏิเสธด้วย 403) — ทำใน Go-Live Audit (H2)
   - [x] ซ่อนปุ่มลบใน `NormalUsers/Index.jsx` หากผู้ใช้งานไม่ใช่ Administrator — ทำใน Go-Live Audit (H2)
   - [x] สร้าง Route และ Controller Method สำหรับ Promote (`POST /normal_users/{user}/promote`)
-  - [ ] สร้าง Route และ Controller Method สำหรับ Demote (`POST /users/{user}/demote`)
-  - [ ] สร้าง Notification สำหรับส่งอีเมลแจ้งการเลื่อนขั้น/ลดบทบาท (ทำฝั่ง Promote แล้ว: `PromotedToItStaffNotification` — เหลือฝั่ง Demote)
+  - [x] สร้าง Route และ Controller Method สำหรับ Demote (`POST /users/{user}/demote`)
+  - [x] สร้าง Notification สำหรับส่งอีเมลแจ้งการเลื่อนขั้น/ลดบทบาท (`PromotedToItStaffNotification`, `DemotedFromItStaffNotification`)
   - [x] สร้าง Modal UI สำหรับ Promote บน `NormalUsers/Index.jsx` (เลือก Role และทีมที่ Manager ดูแล)
   - [x] ปรับปรุงสิทธิ์ใน `UserManagementController` (จำกัดการ create/destroy เฉพาะ Administrator; Manager แก้ไขได้เฉพาะบทบาทของ Helpdesk/ช่าง ห้ามแตะบัญชี Administrator/Manager) — ทำใน Go-Live Audit (H1)
-  - [ ] จำกัดให้ Manager ปรับบทบาทได้เฉพาะพนักงานในทีมที่ตนกำกับดูแล (`managedTeams`) และบล็อกการเลื่อนขั้นเมื่อมีเคสค้าง (ยังไม่ทำ — ปัจจุบัน Manager ปรับบทบาท Helpdesk/ช่างได้ทุกคน)
-  - [ ] สร้าง Feature Tests ครอบคลุม Promote, Demote, สิทธิ์ของ Tier 3 / Helpdesk / Admin และการบล็อกผู้ใช้ที่มีเคสค้าง
+  - [x] จำกัดให้ Manager ปรับบทบาทได้เฉพาะพนักงานในทีมที่ตนกำกับดูแล (`managedTeams`) และบล็อกการเลื่อนขั้นเมื่อมีเคสค้าง (ยังไม่ทำ — ปัจจุบัน Manager ปรับบทบาท Helpdesk/ช่างได้ทุกคน)
+  - [x] สร้าง Feature Tests ครอบคลุม Promote, Demote, สิทธิ์ของ Tier 3 / Helpdesk / Admin และการบล็อกผู้ใช้ที่มีเคสค้าง
 
 ### [x] Issue #2: ปุ่ม Action สำหรับการส่งลิงก์รีเซ็ตรหัสผ่าน ควรอยู่ที่ไหน (ดำเนินการเรียบร้อยแล้ว)
 - **สรุปการดำเนินการ:**

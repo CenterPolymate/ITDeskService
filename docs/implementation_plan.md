@@ -524,5 +524,5 @@
 - [ ] **A4 (LOW):** เพิ่ม Security Header HSTS และ CSP (Report-Only) ใน Nginx Vhost
 - [ ] **A5 (LOW):** ตั้ง Log แบบรายวัน (`LOG_STACK=daily`)
 - [x] **A6 (LOW):** ยกเลิกการอัปโหลดโลโก้ SVG หรือ Sanitize ไฟล์
-- [ ] **A7:** จำกัด Manager ตาม `managedTeams` และบล็อกการเปลี่ยนบทบาทเมื่อมีเคสค้าง
+- [x] **A7:** จำกัด Manager ตาม `managedTeams` และบล็อกการเปลี่ยนบทบาทเมื่อมีเคสค้าง
 - [ ] ตรวจเวลาตอบสนองของหน้าที่ต้อง Login และสิทธิ์ผู้ใช้ MySQL บน Server

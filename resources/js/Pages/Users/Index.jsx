@@ -134,6 +134,14 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
         router.post(route('impersonate', userId));
     };
 
+    const handleDemote = (user) => {
+        if (confirm(`ลดบทบาท "${user.name}" เป็นผู้ใช้ทั่วไป? ระบบจะปลดออกจากทีมทั้งหมดและส่งอีเมลแจ้งผู้ใช้`)) {
+            router.post(route('users.demote', user.id), {}, { preserveScroll: true });
+        }
+    };
+
+    const canDemoteRow = (row) => canManageRow(row) && row.role !== 'user' && auth.user?.id !== row.id;
+
     const handleForceResetPassword = (user) => {
         if (confirm(`ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมล "${user.email}" ยืนยันหรือไม่?`)) {
             router.post(route('users.force_reset_password', user.id), {}, {
@@ -362,6 +370,15 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                         รีเซ็ตรหัสผ่าน
                                                     </button>
                                                 )}
+                                                {canDemoteRow(user) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDemote(user)}
+                                                        className="flex-1 text-center text-xs text-violet-700 font-medium hover:text-violet-900 transition-colors px-2 py-2 bg-violet-50 hover:bg-violet-100 rounded-lg border border-violet-100"
+                                                    >
+                                                        ลดเป็นผู้ใช้ทั่วไป
+                                                    </button>
+                                                )}
                                                 {isAdmin && auth.user?.id !== user.id && (
                                                     <button
                                                         type="button"
@@ -488,6 +505,15 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                                     >
                                                                         รีเซ็ตรหัสผ่าน
                                                                     </button>
+                                                                    {canDemoteRow(user) && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleDemote(user)}
+                                                                            className="text-violet-700 hover:text-violet-900 transition-colors px-2 py-1 bg-violet-50 hover:bg-violet-100 rounded-md"
+                                                                        >
+                                                                            ลดเป็นผู้ใช้ทั่วไป
+                                                                        </button>
+                                                                    )}
                                                                 </>
                                                             ) : (
                                                                 <span className="text-xs text-gray-400 px-2 py-1">ไม่มีสิทธิ์จัดการ</span>
