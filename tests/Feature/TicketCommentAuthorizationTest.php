@@ -63,6 +63,17 @@ class TicketCommentAuthorizationTest extends TestCase
         $this->assertSame(1, $ticket->comments()->count());
     }
 
+    public function test_comment_longer_than_5000_characters_is_rejected_with_thai_message(): void
+    {
+        $ticket = $this->createTicket();
+
+        $this->actingAs($this->owner)
+            ->post(route('tickets.comments.store', $ticket->id), ['message' => str_repeat('ก', 5001)])
+            ->assertSessionHasErrors(['message' => 'ข้อความต้องไม่เกิน 5,000 ตัวอักษร']);
+
+        $this->assertSame(0, $ticket->comments()->count());
+    }
+
     public function test_it_staff_can_comment_on_any_open_ticket(): void
     {
         $ticket = $this->createTicket('assigned');

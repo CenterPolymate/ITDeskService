@@ -212,6 +212,68 @@ class TicketManagementTest extends TestCase
         $this->assertEquals('resolved', $case->status);
     }
 
+    public function test_root_cause_detail_longer_than_255_characters_is_rejected_with_thai_message(): void
+    {
+        $technician = User::factory()->create(['role' => 'team_hardware']);
+
+        $case = HelpdeskCase::create([
+            'ticket_no' => 'IT-202610-0102',
+            'title' => 'แรมเสีย',
+            'description' => 'คอมร้องบี๊บ 3 ครั้ง',
+            'category' => 'Hardware',
+            'priority' => 'high',
+            'status' => 'analyzing',
+            'escalated_to_team' => 'Hardware',
+            'requester_name' => 'สมชาย',
+            'requester_email' => 'somchai@example.com',
+            'requester_phone' => '081-000-1111',
+            'location' => 'ชั้น 1',
+        ]);
+
+        $response = $this->actingAs($technician)->put(route('tickets.updateStatus', $case->id), [
+            'action' => 'update_analysis',
+            'why_1' => 'แรมหลวม',
+            'root_cause_detail' => str_repeat('ก', 256),
+        ]);
+
+        $response->assertSessionHasErrors(['root_cause_detail' => 'สาเหตุรากเหง้าต้องไม่เกิน 255 ตัวอักษร']);
+        $this->assertEquals('analyzing', $case->fresh()->status);
+
+        $this->actingAs($technician)->put(route('tickets.updateStatus', $case->id), [
+            'action' => 'update_analysis',
+            'why_1' => 'แรมหลวม',
+            'root_cause_detail' => str_repeat('ก', 255),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals(255, mb_strlen($case->fresh()->root_cause_detail));
+    }
+
+    public function test_long_text_fields_over_5000_characters_are_rejected_with_thai_message(): void
+    {
+        $technician = User::factory()->create(['role' => 'team_hardware']);
+
+        $case = HelpdeskCase::create([
+            'ticket_no' => 'IT-202610-0103',
+            'title' => 'แรมเสีย',
+            'description' => 'คอมร้องบี๊บ 3 ครั้ง',
+            'category' => 'Hardware',
+            'priority' => 'high',
+            'status' => 'in_progress',
+            'escalated_to_team' => 'Hardware',
+            'requester_name' => 'สมชาย',
+            'requester_email' => 'somchai@example.com',
+            'requester_phone' => '081-000-1111',
+            'location' => 'ชั้น 1',
+        ]);
+
+        $this->actingAs($technician)->put(route('tickets.updateStatus', $case->id), [
+            'action' => 'resolve',
+            'resolution_notes' => str_repeat('ก', 5001),
+        ])->assertSessionHasErrors(['resolution_notes' => 'บันทึกการแก้ไขปัญหาต้องไม่เกิน 5,000 ตัวอักษร']);
+
+        $this->assertEquals('in_progress', $case->fresh()->status);
+    }
+
     public function test_requester_can_accept_resolution_with_csat_rating(): void
     {
         $requester = User::factory()->create([

@@ -306,20 +306,26 @@ class TicketController extends Controller
 
         $request->validate([
             'action' => 'required|in:start_analyzing,start_progress,save_notes,resolve,update_notes,update_analysis,accept_resolution,close,cancel,start_preventive_measure,preventive_action,close_preventive_measure',
-            'resolution_notes' => 'nullable|string',
+            'resolution_notes' => 'nullable|string|max:5000',
             'analysis_notes' => 'nullable|array',
-            'why_1' => 'nullable|string',
-            'why_2' => 'nullable|string',
-            'why_3' => 'nullable|string',
-            'root_cause_detail' => 'nullable|string',
+            'why_1' => 'nullable|string|max:5000',
+            'why_2' => 'nullable|string|max:5000',
+            'why_3' => 'nullable|string|max:5000',
+            'root_cause_detail' => 'nullable|string|max:255',
             'requires_preventive_measure' => 'required_if:action,close|nullable|boolean',
-            'cancellation_reason' => 'required_if:action,cancel|nullable|string',
+            'cancellation_reason' => 'required_if:action,cancel|nullable|string|max:5000',
             'rating' => 'nullable|integer|between:1,5',
             'feedback' => 'nullable|string|max:1000',
         ], [
             'rating.integer' => 'คะแนนความพึงพอใจต้องเป็นตัวเลข 1 ถึง 5 ดาว',
             'rating.between' => 'คะแนนความพึงพอใจต้องอยู่ระหว่าง 1 ถึง 5 ดาว',
             'feedback.max' => 'ข้อเสนอแนะต้องไม่เกิน 1,000 ตัวอักษร',
+            'root_cause_detail.max' => 'สาเหตุรากเหง้าต้องไม่เกิน 255 ตัวอักษร',
+            'resolution_notes.max' => 'บันทึกการแก้ไขปัญหาต้องไม่เกิน 5,000 ตัวอักษร',
+            'why_1.max' => 'คำตอบ Why 1ต้องไม่เกิน 5,000 ตัวอักษร',
+            'why_2.max' => 'คำตอบ Why 2ต้องไม่เกิน 5,000 ตัวอักษร',
+            'why_3.max' => 'คำตอบ Why 3ต้องไม่เกิน 5,000 ตัวอักษร',
+            'cancellation_reason.max' => 'เหตุผลการยกเลิกต้องไม่เกิน 5,000 ตัวอักษร',
         ]);
 
         $stateError = $this->authorizeStatusAction((string) $request->action, Auth::user(), $ticket, $isTask2Active);
@@ -585,7 +591,7 @@ class TicketController extends Controller
 
                 if ($previouslyRequired) {
                     $request->validate([
-                        'pcar_cancellation_reason' => 'required|string|min:3',
+                        'pcar_cancellation_reason' => 'required|string|min:3|max:5000',
                     ], [
                         'pcar_cancellation_reason.required' => 'กรุณาระบุเหตุผลที่ยกเลิกหรือไม่ต้องการมาตรการป้องกัน (Task 2)',
                         'pcar_cancellation_reason.min' => 'เหตุผลการยกเลิกต้องมีความยาวอย่างน้อย 3 ตัวอักษร',

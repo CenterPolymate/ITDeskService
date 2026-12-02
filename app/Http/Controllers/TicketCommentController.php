@@ -26,9 +26,9 @@ class TicketCommentController extends Controller
         }
 
         $request->validate([
-            'message' => 'required_without:attachment|nullable|string',
+            'message' => 'required_without:attachment|nullable|string|max:5000',
             'attachment' => 'nullable|image|max:5120', // Images only, max 5MB
-        ]);
+        ], ['message.max' => 'ข้อความต้องไม่เกิน 5,000 ตัวอักษร']);
 
         $path = null;
         if ($request->hasFile('attachment')) {

@@ -847,6 +847,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                             <label className="w-20 text-xs font-bold text-slate-700 shrink-0">ทำไม 1 :</label>
                                                             <input
                                                                 type="text"
+                                                                maxLength={5000}
                                                                 value={notesData.why_1}
                                                                 onChange={(e) => setNotesData('why_1', e.target.value)}
                                                                 className="flex-1 rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -856,6 +857,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                             <label className="w-20 text-xs font-bold text-slate-700 shrink-0">ทำไม 2 :</label>
                                                             <input
                                                                 type="text"
+                                                                maxLength={5000}
                                                                 value={notesData.why_2}
                                                                 onChange={(e) => setNotesData('why_2', e.target.value)}
                                                                 className="flex-1 rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -865,6 +867,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                             <label className="w-20 text-xs font-bold text-slate-700 shrink-0">ทำไม 3 :</label>
                                                             <input
                                                                 type="text"
+                                                                maxLength={5000}
                                                                 value={notesData.why_3}
                                                                 onChange={(e) => setNotesData('why_3', e.target.value)}
                                                                 className="flex-1 rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -875,10 +878,12 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                             <textarea
                                                                 rows={3}
                                                                 required
+                                                                maxLength={255}
                                                                 value={notesData.root_cause_detail}
                                                                 onChange={(e) => setNotesData('root_cause_detail', e.target.value)}
                                                                 className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
                                                             />
+                                                            <p className="mt-1 text-right text-[11px] text-slate-500">{notesData.root_cause_detail.length}/255 ตัวอักษร</p>
                                                         </div>
                                                     </div>
                                                 )}
@@ -889,6 +894,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                     </label>
                                                     <textarea
                                                         rows={3}
+                                                        maxLength={5000}
                                                         value={notesData.resolution_notes}
                                                         onChange={(e) => setNotesData('resolution_notes', e.target.value)}
                                                         className="w-full rounded-xl border-slate-300 text-sm focus:border-amber-500 focus:ring-amber-500"
@@ -985,6 +991,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                 <label className="w-16 font-bold text-slate-700 text-xs shrink-0">ทำไม 1 :</label>
                                                 <input
                                                     type="text"
+                                                    maxLength={5000}
                                                     value={analysisData.why_1}
                                                     onChange={(e) => setAnalysisData('why_1', e.target.value)}
                                                     placeholder="เกิดอะไรขึ้น..."
@@ -995,6 +1002,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                 <label className="w-16 font-bold text-slate-700 text-xs shrink-0">ทำไม 2 :</label>
                                                 <input
                                                     type="text"
+                                                    maxLength={5000}
                                                     value={analysisData.why_2}
                                                     onChange={(e) => setAnalysisData('why_2', e.target.value)}
                                                     placeholder="ทำไมจึงเกิดสิ่งนั้น..."
@@ -1005,6 +1013,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                 <label className="w-16 font-bold text-slate-700 text-xs shrink-0">ทำไม 3 :</label>
                                                 <input
                                                     type="text"
+                                                    maxLength={5000}
                                                     value={analysisData.why_3}
                                                     onChange={(e) => setAnalysisData('why_3', e.target.value)}
                                                     placeholder="ทำไมจึงเป็นเช่นนั้น..."
@@ -1018,11 +1027,13 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                 <textarea
                                                     rows={3}
                                                     required
+                                                    maxLength={255}
                                                     value={analysisData.root_cause_detail}
                                                     onChange={(e) => setAnalysisData('root_cause_detail', e.target.value)}
                                                     placeholder="ระบุสาเหตุที่แท้จริงของปัญหา เพื่อเริ่มขั้นตอนการซ่อม..."
                                                     className="w-full rounded-xl border-slate-300 text-sm focus:border-purple-500 focus:ring-purple-500"
                                                 />
+                                                <p className="mt-1 text-right text-[11px] text-slate-500">{analysisData.root_cause_detail.length}/255 ตัวอักษร</p>
                                             </div>
                                         </div>
 
@@ -1054,6 +1065,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                             <textarea
                                                 rows={4}
                                                 required
+                                                maxLength={5000}
                                                 value={resolveData.resolution_notes}
                                                 onChange={(e) => setResolveData('resolution_notes', e.target.value)}
                                                 placeholder="ระบุวิธีแก้ไข เช่น เปลี่ยนอะไหล่, ซ่อมแซมสายสัญญาณ, หรือตั้งค่าระบบ..."
@@ -1273,6 +1285,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                                     required
                                                     rows={3}
                                                     autoComplete="off"
+                                                    maxLength={5000}
                                                     value={managerData.pcar_cancellation_reason || ''}
                                                     onChange={(e) => setManagerData('pcar_cancellation_reason', e.target.value)}
                                                     placeholder="ระบุเหตุผล เช่น สาเหตุเกิดจาก Human Error โดยตรง และได้ทำการอบรมพนักงานเรียบร้อยแล้ว จึงไม่จำเป็นต้องออกเอกสาร PCAR..."
@@ -1745,6 +1758,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                                 <form onSubmit={submitComment} className="border-t border-slate-100 pt-4 space-y-3">
                                     <textarea
                                         rows={3}
+                                        maxLength={5000}
                                         value={commentData.message}
                                         onChange={(e) => setCommentData('message', e.target.value)}
                                         placeholder="พิมพ์ข้อความตอบกลับหรือสอบถามที่นี่..."
@@ -2239,6 +2253,7 @@ export default function Show({ ticket, categories = [], teams = [] }) {
                         <textarea
                             rows={3}
                             required
+                            maxLength={5000}
                             value={cancelReason}
                             onChange={(e) => setCancelReason(e.target.value)}
                             placeholder="ระบุเหตุผล เช่น แจ้งซ้ำ หรือแก้ปัญหาได้เองแล้ว..."
