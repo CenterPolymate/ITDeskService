@@ -131,15 +131,17 @@ class SettingController extends Controller
         $request->validate([
             'app_name' => 'nullable|string|max:100',
             'support_contact' => 'nullable|string|max:255',
-            'app_logo' => 'nullable|file|image|mimes:png,jpg,jpeg,svg,webp|max:2048',
-            'app_logo_login' => 'nullable|file|image|mimes:png,jpg,jpeg,svg,webp|max:2048',
-            'app_favicon' => 'nullable|file|mimes:ico,png,jpg,jpeg,svg,webp|max:2048',
+            'app_logo' => 'nullable|file|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'app_logo_login' => 'nullable|file|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'app_favicon' => 'nullable|file|mimes:ico,png,jpg,jpeg,webp|max:2048',
         ], [
             'app_logo.image' => 'ไฟล์โลโก้ส่วนหัวต้องเป็นไฟล์รูปภาพเท่านั้น',
+            'app_logo.mimes' => 'ไฟล์โลโก้ส่วนหัวต้องเป็นนามสกุล png, jpg, jpeg หรือ webp เท่านั้น (ไม่รองรับ SVG)',
+            'app_logo_login.mimes' => 'ไฟล์โลโก้หน้าเข้าสู่ระบบต้องเป็นนามสกุล png, jpg, jpeg หรือ webp เท่านั้น (ไม่รองรับ SVG)',
             'app_logo.max' => 'ขนาดไฟล์โลโก้ส่วนหัวต้องไม่เกิน 2MB',
             'app_logo_login.image' => 'ไฟล์โลโก้หน้าเข้าสู่ระบบต้องเป็นไฟล์รูปภาพเท่านั้น',
             'app_logo_login.max' => 'ขนาดไฟล์โลโก้หน้าเข้าสู่ระบบต้องไม่เกิน 2MB',
-            'app_favicon.mimes' => 'ไฟล์ Favicon ต้องเป็นนามสกุล ico, png, jpg, jpeg, svg หรือ webp เท่านั้น',
+            'app_favicon.mimes' => 'ไฟล์ Favicon ต้องเป็นนามสกุล ico, png, jpg, jpeg หรือ webp เท่านั้น',
             'app_favicon.max' => 'ขนาดไฟล์ Favicon ต้องไม่เกิน 2MB',
         ]);
 

@@ -382,7 +382,7 @@ export default function Index({ settings = {}, branding = {}, initialSmtpToken =
                                         <input
                                             type="file"
                                             id="app_logo_input"
-                                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                            accept="image/png,image/jpeg,image/webp"
                                             onChange={(e) => handleLogoChange(e.target.files[0], setAppLogoFile, setAppLogoPreview, setRemoveAppLogo)}
                                             className="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
                                         />
@@ -435,7 +435,7 @@ export default function Index({ settings = {}, branding = {}, initialSmtpToken =
                                         <input
                                             type="file"
                                             id="app_logo_login_input"
-                                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                            accept="image/png,image/jpeg,image/webp"
                                             onChange={(e) => handleLogoChange(e.target.files[0], setAppLogoLoginFile, setAppLogoLoginPreview, setRemoveAppLogoLogin)}
                                             className="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
                                         />
@@ -464,7 +464,7 @@ export default function Index({ settings = {}, branding = {}, initialSmtpToken =
                                             <label className="block text-xs font-bold text-slate-800 mb-1">
                                                 ไอคอนเบราว์เซอร์ (Favicon)
                                             </label>
-                                            <p className="text-[11px] text-slate-400 leading-tight">ไฟล์ .ico, .png, .jpg, .svg, .webp (ขนาดไม่เกิน 2MB)</p>
+                                            <p className="text-[11px] text-slate-400 leading-tight">ไฟล์ .ico, .png, .jpg, .webp (ขนาดไม่เกิน 2MB)</p>
                                         </div>
                                         
                                         <div className="h-16 flex items-center justify-center bg-white border border-dashed border-slate-300 rounded-lg p-2 mb-3">
@@ -483,7 +483,7 @@ export default function Index({ settings = {}, branding = {}, initialSmtpToken =
                                         <input
                                             type="file"
                                             id="app_favicon_input"
-                                            accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/jpeg,image/jpg,image/svg+xml,image/webp"
+                                            accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/jpeg,image/jpg,image/webp"
                                             onChange={(e) => handleLogoChange(e.target.files[0], setAppFaviconFile, setAppFaviconPreview, setRemoveAppFavicon, true)}
                                             className="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
                                         />

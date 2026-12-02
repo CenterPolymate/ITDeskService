@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -100,6 +101,8 @@ class UserManagementTest extends TestCase
             'company' => $company->name,
             'is_active' => true,
         ]);
+        $team = Team::create(['name' => 'Audit Test Team', 'code' => 'AUD-T', 'manager_id' => $manager->id, 'is_active' => true]);
+        $team->members()->attach($targetUser->id);
 
         $response = $this->actingAs($manager)->put(route('users.update', $targetUser->id), [
             'name' => 'Updated Tech Name',

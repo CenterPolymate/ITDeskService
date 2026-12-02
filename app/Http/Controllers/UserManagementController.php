@@ -172,7 +172,18 @@ class UserManagementController extends Controller
                 'role.in' => 'Manager เลื่อนขั้นหรือลดบทบาทได้เฉพาะ ผู้ใช้ทั่วไป, Helpdesk หรือช่างเฉพาะทาง เท่านั้น',
             ]);
 
+            // จำกัดเฉพาะพนักงานที่สังกัดทีมซึ่ง Manager คนนี้กำกับดูแล (managedTeams)
+            $managedTeamIds = $request->user()->managedTeams()->pluck('id');
+            if (! $user->teams()->whereIn('teams.id', $managedTeamIds)->exists()) {
+                abort(403, 'Manager ปรับบทบาทได้เฉพาะพนักงานในทีมที่ตนกำกับดูแลเท่านั้น');
+            }
+
             $user->update(['role' => $request->role]);
+
+            // ลดเป็นผู้ใช้ทั่วไป: ปลดออกจากทีมทั้งหมดอัตโนมัติ
+            if ($request->role === 'user') {
+                $user->teams()->detach();
+            }
 
             return redirect()->route('users.index')->with('success', 'ปรับบทบาทผู้ใช้งานเรียบร้อยแล้ว');
         }

@@ -95,6 +95,18 @@ class WhiteLabelingTest extends TestCase
         $this->assertStringContainsString($faviconPath, $branding['app_favicon']);
     }
 
+    public function test_svg_logo_upload_is_rejected(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['role' => 'administrator']);
+
+        $this->actingAs($admin)->post(route('settings.update'), [
+            'app_logo' => UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+        ])->assertSessionHasErrors('app_logo');
+
+        $this->assertNull(Setting::where('key', 'app_logo')->value('value'));
+    }
+
     public function test_administrator_can_upload_png_or_webp_favicon(): void
     {
         Storage::fake('public');

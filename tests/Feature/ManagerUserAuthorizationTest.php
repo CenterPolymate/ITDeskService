@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -17,12 +18,23 @@ class ManagerUserAuthorizationTest extends TestCase
 
     private User $manager;
 
+    private Team $team;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Company::create(['name' => 'Acme Corp', 'sla_type' => '8x5', 'is_active' => true]);
         $this->manager = User::factory()->create(['role' => 'manager']);
+        $this->team = Team::create(['name' => 'Test Team A', 'code' => 'TST-A', 'manager_id' => $this->manager->id, 'is_active' => true]);
+    }
+
+    private function teamTechnician(array $attributes = []): User
+    {
+        $technician = User::factory()->create(array_merge(['role' => 'technician'], $attributes));
+        $this->team->members()->attach($technician->id);
+
+        return $technician;
     }
 
     public function test_manager_cannot_demote_or_edit_administrator(): void
@@ -66,7 +78,7 @@ class ManagerUserAuthorizationTest extends TestCase
 
     public function test_manager_can_only_change_role_not_credentials_or_status(): void
     {
-        $technician = User::factory()->create([
+        $technician = $this->teamTechnician([
             'role' => 'technician',
             'email' => 'tech@example.com',
             'name' => 'Original Tech',
@@ -92,13 +104,32 @@ class ManagerUserAuthorizationTest extends TestCase
 
     public function test_manager_can_demote_technician_to_user(): void
     {
-        $technician = User::factory()->create(['role' => 'technician']);
+        $technician = $this->teamTechnician();
 
         $this->actingAs($this->manager)
             ->put(route('users.update', $technician->id), ['role' => 'user'])
             ->assertRedirect(route('users.index'));
 
         $this->assertSame('user', $technician->fresh()->role);
+        $this->assertSame(0, $technician->teams()->count());
+    }
+
+    public function test_manager_cannot_change_role_of_staff_outside_managed_teams(): void
+    {
+        $otherManager = User::factory()->create(['role' => 'manager']);
+        $otherTeam = Team::create(['name' => 'Test Team B', 'code' => 'TST-B', 'manager_id' => $otherManager->id, 'is_active' => true]);
+        $outsider = User::factory()->create(['role' => 'technician']);
+        $otherTeam->members()->attach($outsider->id);
+        $noTeam = User::factory()->create(['role' => 'helpdesk']);
+
+        foreach ([$outsider, $noTeam] as $target) {
+            $this->actingAs($this->manager)
+                ->put(route('users.update', $target->id), ['role' => 'user'])
+                ->assertForbidden();
+        }
+
+        $this->assertSame('technician', $outsider->fresh()->role);
+        $this->assertSame('helpdesk', $noTeam->fresh()->role);
     }
 
     public function test_manager_cannot_create_or_delete_it_users(): void
