@@ -40,7 +40,7 @@ class LogAdminActions
             $routeName = $request->route() ? $request->route()->getName() : $request->path();
 
             // Exclude non-data-modifying actions (logout, verification, diagnostic tests, chat comments)
-            if (in_array($routeName, ['logout', 'verification.send', 'tickets.comments.store', 'settings.run_sla_check', 'settings.test_email'], true)) {
+            if (in_array($routeName, ['logout', 'verification.send', 'tickets.comments.store', 'normal_users.promote', 'settings.run_sla_check', 'settings.test_email'], true)) {
                 $shouldLog = false;
             }
 

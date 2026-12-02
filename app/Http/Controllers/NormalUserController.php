@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\HelpdeskCase;
+use App\Models\Team;
 use App\Models\User;
+use App\Notifications\PromotedToItStaffNotification;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rule;
@@ -79,6 +85,8 @@ class NormalUserController extends Controller
         return Inertia::render('NormalUsers/Index', [
             'users' => $users,
             'available_statuses' => $availableStatuses,
+            'promotable_roles' => collect($this->promotableRoles($request->user()))->map(fn ($r) => ['value' => $r, 'label' => self::ROLE_LABELS[$r]])->values(),
+            'promotable_teams' => $this->promotableTeams($request->user()),
             'filters' => [
                 'search' => $request->search,
                 'status_filter' => $request->status_filter,
@@ -326,6 +334,100 @@ class NormalUserController extends Controller
         }
 
         return back()->with('error', 'ไม่สามารถส่งลิงก์ตั้งรหัสผ่านใหม่ได้ โปรดลองอีกครั้ง');
+    }
+
+    private const ROLE_LABELS = [
+        'helpdesk' => 'Helpdesk (Tier 1)',
+        'technician' => 'ช่างเทคนิค (Tier 2)',
+        'manager' => 'หัวหน้างาน (Tier 3)',
+        'administrator' => 'ผู้ดูแลระบบ',
+    ];
+
+    /**
+     * บทบาทที่ผู้ใช้งานปัจจุบันเลื่อนขั้นให้ได้ (Manager ห้ามมอบ manager/administrator)
+     *
+     * @return array<int, string>
+     */
+    private function promotableRoles(User $actor): array
+    {
+        return $actor->isAdministrator()
+            ? ['helpdesk', 'technician', 'manager', 'administrator']
+            : ['helpdesk', 'technician'];
+    }
+
+    /**
+     * ทีมที่เลือกได้ตอนเลื่อนเป็นช่าง: Administrator เลือกได้ทุกทีม, Manager เฉพาะทีมที่ตนกำกับดูแล
+     */
+    private function promotableTeams(User $actor): Collection
+    {
+        $query = Team::where('is_active', true)->orderBy('name');
+
+        if (! $actor->isAdministrator()) {
+            $query->where('manager_id', $actor->id);
+        }
+
+        return $query->get(['id', 'name']);
+    }
+
+    public function promote(Request $request, User $normal_user): RedirectResponse
+    {
+        $actor = $request->user();
+        if (! $actor || (! $actor->isAdministrator() && ! $actor->isManager())) {
+            abort(403, 'เฉพาะผู้ดูแลระบบและหัวหน้างานเท่านั้นที่เลื่อนขั้นผู้ใช้งานได้');
+        }
+
+        if ($normal_user->role !== 'user') {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'role' => ['required', 'string', Rule::in($this->promotableRoles($actor))],
+            'team_id' => ['required_if:role,technician', 'nullable', 'integer', Rule::in($this->promotableTeams($actor)->pluck('id')->all())],
+        ], [
+            'role.in' => 'คุณไม่มีสิทธิ์เลื่อนขั้นเป็นบทบาทนี้',
+            'team_id.required_if' => 'กรุณาเลือกทีมที่สังกัดสำหรับช่างเทคนิค',
+            'team_id.in' => 'เลือกได้เฉพาะทีมที่คุณกำกับดูแล',
+        ]);
+
+        if (! $normal_user->is_active || $normal_user->email_verified_at === null) {
+            return back()->with('error', 'เลื่อนขั้นได้เฉพาะบัญชีที่เปิดใช้งานและยืนยันอีเมลแล้วเท่านั้น');
+        }
+
+        // Separation of Duties: ห้ามเลื่อนขั้นหากผู้ใช้มีใบงานที่ตนเองแจ้งซ่อมค้างอยู่
+        $hasOpenTickets = HelpdeskCase::where(function ($q) use ($normal_user) {
+            $q->where('user_id', $normal_user->id)->orWhere('requester_email', $normal_user->email);
+        })->whereNotIn('status', ['closed', 'cancelled'])->exists();
+
+        if ($hasOpenTickets) {
+            return back()->with('error', 'ไม่สามารถเลื่อนขั้นได้ เนื่องจากผู้ใช้นี้มีใบงานที่แจ้งซ่อมค้างอยู่ กรุณารอให้ใบงานปิดหรือยกเลิกก่อน');
+        }
+
+        $team = $validated['role'] === 'technician' ? Team::find($validated['team_id']) : null;
+
+        DB::transaction(function () use ($normal_user, $validated, $team, $actor): void {
+            $normal_user->update(['role' => $validated['role']]);
+
+            if ($team) {
+                $team->members()->syncWithoutDetaching([$normal_user->id => ['role_in_team' => 'member']]);
+            }
+
+            AuditLog::create([
+                'user_id' => session('impersonated_by') ?: $actor->id,
+                'action' => 'PROMOTE',
+                'target_type' => 'normal_users.promote',
+                'target_id' => $normal_user->id,
+                'changes' => [
+                    'role' => $validated['role'],
+                    'team' => $team?->name,
+                    'action_note' => 'เลื่อนขั้นผู้ใช้ทั่วไปเป็นทีมงาน IT',
+                ],
+                'old_values' => ['role' => 'user'],
+            ]);
+        });
+
+        $normal_user->notify(new PromotedToItStaffNotification(self::ROLE_LABELS[$validated['role']], $team?->name));
+
+        return back()->with('success', 'เลื่อนขั้น '.$normal_user->name.' เป็น '.self::ROLE_LABELS[$validated['role']].' เรียบร้อยแล้ว');
     }
 
     public function export(Request $request)

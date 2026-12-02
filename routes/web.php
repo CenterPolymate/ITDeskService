@@ -62,6 +62,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('normal_users/import', [NormalUserController::class, 'import'])->name('normal_users.import');
     Route::get('normal_users/export', [NormalUserController::class, 'export'])->name('normal_users.export');
     Route::post('normal_users/{normal_user}/force-reset-password', [NormalUserController::class, 'forceResetPassword'])->name('normal_users.force_reset_password');
+    Route::post('normal_users/{normal_user}/promote', [NormalUserController::class, 'promote'])->name('normal_users.promote');
     Route::resource('normal_users', NormalUserController::class)->except(['show']);
     Route::resource('categories', CategoryController::class)->except(['show']);
     Route::patch('teams/{team}/toggle-status', [TeamController::class, 'toggleStatus'])->name('teams.toggle_status');

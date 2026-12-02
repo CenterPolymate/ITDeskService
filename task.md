@@ -452,10 +452,10 @@
 - **สิ่งที่ต้องดำเนินการในขั้นตอนถัดไป (Implementation Checklist):**
   - [x] ปรับแก้ `NormalUserController@destroy`: จำกัดสิทธิ์ลบ/ระงับบัญชีผู้ใช้ทั่วไปให้เฉพาะ Administrator เท่านั้น (Helpdesk และ Manager ถูกปฏิเสธด้วย 403) — ทำใน Go-Live Audit (H2)
   - [x] ซ่อนปุ่มลบใน `NormalUsers/Index.jsx` หากผู้ใช้งานไม่ใช่ Administrator — ทำใน Go-Live Audit (H2)
-  - [ ] สร้าง Route และ Controller Method สำหรับ Promote (`POST /normal_users/{user}/promote`)
+  - [x] สร้าง Route และ Controller Method สำหรับ Promote (`POST /normal_users/{user}/promote`)
   - [ ] สร้าง Route และ Controller Method สำหรับ Demote (`POST /users/{user}/demote`)
-  - [ ] สร้าง Notification สำหรับส่งอีเมลแจ้งการเลื่อนขั้น/ลดบทบาท
-  - [ ] สร้าง Modal UI สำหรับ Promote บน `NormalUsers/Index.jsx` (เลือก Role และทีมที่ Manager ดูแล)
+  - [ ] สร้าง Notification สำหรับส่งอีเมลแจ้งการเลื่อนขั้น/ลดบทบาท (ทำฝั่ง Promote แล้ว: `PromotedToItStaffNotification` — เหลือฝั่ง Demote)
+  - [x] สร้าง Modal UI สำหรับ Promote บน `NormalUsers/Index.jsx` (เลือก Role และทีมที่ Manager ดูแล)
   - [x] ปรับปรุงสิทธิ์ใน `UserManagementController` (จำกัดการ create/destroy เฉพาะ Administrator; Manager แก้ไขได้เฉพาะบทบาทของ Helpdesk/ช่าง ห้ามแตะบัญชี Administrator/Manager) — ทำใน Go-Live Audit (H1)
   - [ ] จำกัดให้ Manager ปรับบทบาทได้เฉพาะพนักงานในทีมที่ตนกำกับดูแล (`managedTeams`) และบล็อกการเลื่อนขั้นเมื่อมีเคสค้าง (ยังไม่ทำ — ปัจจุบัน Manager ปรับบทบาท Helpdesk/ช่างได้ทุกคน)
   - [ ] สร้าง Feature Tests ครอบคลุม Promote, Demote, สิทธิ์ของ Tier 3 / Helpdesk / Admin และการบล็อกผู้ใช้ที่มีเคสค้าง

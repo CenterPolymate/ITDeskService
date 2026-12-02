@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import SortableHeader from '@/Components/SortableHeader';
 
-export default function Index({ users, available_statuses = {}, filters = {} }) {
+export default function Index({ users, available_statuses = {}, filters = {}, promotable_roles = [], promotable_teams = [] }) {
     const { flash, auth } = usePage().props;
     const [search, setSearch] = useState(filters.search || '');
     const [statusFilter, setStatusFilter] = useState(filters.status_filter || '');
@@ -16,6 +16,34 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
             }
         };
     }, []);
+    const canPromote = ['administrator', 'manager', 'manager_software', 'manager_network_hardware'].includes(auth.user?.role);
+    const [promoteTarget, setPromoteTarget] = useState(null);
+    const [promoteRole, setPromoteRole] = useState('');
+    const [promoteTeam, setPromoteTeam] = useState('');
+    const [promoting, setPromoting] = useState(false);
+    const [promoteErrors, setPromoteErrors] = useState({});
+
+    const openPromote = (user) => {
+        setPromoteTarget(user);
+        setPromoteRole(promotable_roles[0]?.value || '');
+        setPromoteTeam('');
+        setPromoteErrors({});
+    };
+
+    const handlePromoteSubmit = (e) => {
+        e.preventDefault();
+        setPromoting(true);
+        router.post(route('normal_users.promote', promoteTarget.id), {
+            role: promoteRole,
+            team_id: promoteRole === 'technician' ? promoteTeam : null,
+        }, {
+            preserveScroll: true,
+            onSuccess: () => setPromoteTarget(null),
+            onError: (errors) => setPromoteErrors(errors),
+            onFinish: () => setPromoting(false),
+        });
+    };
+
     const [showImportModal, setShowImportModal] = useState(false);
     const [importFile, setImportFile] = useState(null);
     const [importing, setImporting] = useState(false);
@@ -374,6 +402,15 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                         แก้ไข
                                                     </Link>
                                                 )}
+                                                {canPromote && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openPromote(user)}
+                                                        className="flex-1 text-center text-xs text-violet-700 font-medium hover:text-violet-900 transition-colors px-2 py-2 bg-violet-50 hover:bg-violet-100 rounded-lg border border-violet-100"
+                                                    >
+                                                        เลื่อนเป็นทีม IT
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() => handleForceResetPassword(user)}
@@ -500,6 +537,15 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                                     แก้ไข
                                                                 </Link>
                                                             )}
+                                                            {canPromote && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openPromote(user)}
+                                                                    className="text-violet-700 hover:text-violet-900 transition-colors px-2 py-1 bg-violet-50 hover:bg-violet-100 rounded-md"
+                                                                >
+                                                                    เลื่อนเป็นทีม IT
+                                                                </button>
+                                                            )}
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleForceResetPassword(user)}
@@ -561,6 +607,75 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                     </div>
                 </div>
             </div>
+
+            {/* Promote Modal */}
+            {canPromote && promoteTarget && (
+                <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+                    <div className="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" onClick={() => setPromoteTarget(null)}></div>
+                        <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+                        <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                            <form onSubmit={handlePromoteSubmit}>
+                                <div className="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4 space-y-4">
+                                    <h3 className="text-lg leading-6 font-medium text-gray-900">เลื่อนเป็นทีมงาน IT</h3>
+                                    <p className="text-sm text-gray-500">
+                                        ผู้ใช้: <span className="font-semibold text-gray-800">{promoteTarget.name}</span> ({promoteTarget.email})
+                                    </p>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">บทบาทปลายทาง</label>
+                                        <select
+                                            value={promoteRole}
+                                            onChange={(e) => setPromoteRole(e.target.value)}
+                                            className="block w-full rounded-md border-gray-300 pr-9 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                        >
+                                            {promotable_roles.map((r) => (
+                                                <option key={r.value} value={r.value}>{r.label}</option>
+                                            ))}
+                                        </select>
+                                        {promoteErrors.role && <p className="mt-1 text-sm text-red-600">{promoteErrors.role}</p>}
+                                    </div>
+                                    {promoteRole === 'technician' && (
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">ทีมที่สังกัด</label>
+                                            <select
+                                                required
+                                                value={promoteTeam}
+                                                onChange={(e) => setPromoteTeam(e.target.value)}
+                                                className="block w-full rounded-md border-gray-300 pr-9 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                            >
+                                                <option value="">-- เลือกทีม --</option>
+                                                {promotable_teams.map((t) => (
+                                                    <option key={t.id} value={t.id}>{t.name}</option>
+                                                ))}
+                                            </select>
+                                            {promoteErrors.team_id && <p className="mt-1 text-sm text-red-600">{promoteErrors.team_id}</p>}
+                                        </div>
+                                    )}
+                                    <p className="text-xs text-gray-500">
+                                        ระบบจะส่งอีเมลแจ้งผู้ใช้ และบันทึกประวัติลง Audit Log ผู้ที่มีใบงานแจ้งซ่อมค้างอยู่จะเลื่อนขั้นไม่ได้
+                                    </p>
+                                </div>
+                                <div className="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse gap-2">
+                                    <button
+                                        type="submit"
+                                        disabled={promoting}
+                                        className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:w-auto sm:text-sm disabled:opacity-50"
+                                    >
+                                        {promoting ? 'กำลังดำเนินการ...' : 'ยืนยันการเลื่อนขั้น'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPromoteTarget(null)}
+                                        className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:mt-0 sm:w-auto sm:text-sm"
+                                    >
+                                        ยกเลิก
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Import CSV Modal */}
             {auth.user?.role === 'administrator' && showImportModal && (
