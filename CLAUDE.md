@@ -18,6 +18,8 @@ php artisan make:test --phpunit --no-interaction FooTest  # new Feature test
 vendor/bin/pint                   # REQUIRED after editing any PHP file
 php artisan migrate --seed        # seed accounts: admin@/manager@/helpdesk@example.com, password "password"
 php artisan sla:check-warnings    # SLA warning/breach notifier (scheduled every minute)
+composer test                     # clears config cache then runs php artisan test
+php artisan audit:purge           # purge old audit logs (scheduled daily); other commands: ClearTickets, MakeAttachmentsPrivate
 ```
 
 Always pass `--no-interaction` to Artisan. Don't use Tinker as a substitute for tests. The `laravel-boost` MCP server (schema, DB query, docs search, logs) is configured in `.mcp.json`.
@@ -37,6 +39,10 @@ Always pass `--no-interaction` to Artisan. Don't use Tinker as a substitute for 
 **SLA:** `App\Services\SlaService::calculateDueDate()` supports 24x7 and 8x5 business-hours (Mon–Fri 08–12, 13–17, skips `holidays`). `CheckSlaWarnings` command sends `SlaAlertNotification` once per stage, guarded by `sla_warning_sent_at` / `sla_breached_sent_at`. Scheduler in `routes/console.php` — every time-based entry must have `->timezone('Asia/Bangkok')`.
 
 **Cross-cutting middleware** (appended to `web` in `bootstrap/app.php`): `HandleInertiaRequests` shares auth + cached `branding` (`Setting::getBranding()`, 24h cache); `LogAdminActions` writes `AuditLog` rows for admin mutations, storing only changed fields for settings (`target_id = null`).
+
+**Scheduler** (`routes/console.php`) also runs daily `audit:purge` and spatie `backup:run`/`backup:clean`, plus a heartbeat written to cache (`scheduler_last_heartbeat`) used by `SystemStatusService` for health display.
+
+**Standalone CSS:** the P-CAR print page and LIFF page use `standalone.css`, built by Vite from `tailwind.standalone.config.js` (not the CDN) — rebuild with `npm run build` after changing their classes.
 
 **Settings** are DB-backed (`Setting` model); SMTP values from DB override mail config in `AppServiceProvider`. **LINE OA:** `Api/LineWebhookController` (CSRF-exempt `/api/line/webhook`) and `Api/LineLiffController` for account linking. **CSV import** goes through `Controller::readCsvRows()` (handles BOM, CP874, `;`/tab delimiters). **Backups** via spatie/laravel-backup (`BackupController`, manual runs use `--disable-notifications`).
 
