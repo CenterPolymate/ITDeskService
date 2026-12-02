@@ -518,11 +518,11 @@
 - [ ] **ต่อไป:** ทดสอบ Restore ซ้ำทุก 3 เดือน, ย้ายที่เก็บสำเนา Backup ไป File Server/NAS ที่เปิดตลอด, จำกัด Manager ให้จัดการเฉพาะทีมของตน (`managedTeams`)
 
 ## Phase 25: Go-Live Audit รอบที่ 2 – งานแก้ไขหลังเปิดใช้งานจริง (⏳ รอดำเนินการ)
-- [ ] **A1 (MEDIUM):** จำกัดความยาว `root_cause_detail` ไม่เกิน 255 ตัวอักษร ทั้ง Validation และหน้าเว็บ (ป้องกัน Error 500)
-- [ ] **A2 (LOW):** กำหนดความยาวสูงสุดให้ช่องข้อความ `TEXT` (Resolution Notes, Why-Why, เหตุผลยกเลิก, Comment)
+- [x] **A1 (MEDIUM):** จำกัดความยาว `root_cause_detail` ไม่เกิน 255 ตัวอักษร ทั้ง Validation และหน้าเว็บ (ป้องกัน Error 500)
+- [x] **A2 (LOW):** กำหนดความยาวสูงสุดให้ช่องข้อความ `TEXT` (Resolution Notes, Why-Why, เหตุผลยกเลิก, Comment)
 - [ ] **A3 (LOW):** ตรวจและถอดแพ็กเกจ `require-dev` ออกจาก Production (`composer install --no-dev`)
 - [ ] **A4 (LOW):** เพิ่ม Security Header HSTS และ CSP (Report-Only) ใน Nginx Vhost
 - [ ] **A5 (LOW):** ตั้ง Log แบบรายวัน (`LOG_STACK=daily`)
-- [ ] **A6 (LOW):** ยกเลิกการอัปโหลดโลโก้ SVG หรือ Sanitize ไฟล์
+- [x] **A6 (LOW):** ยกเลิกการอัปโหลดโลโก้ SVG หรือ Sanitize ไฟล์
 - [ ] **A7:** จำกัด Manager ตาม `managedTeams` และบล็อกการเปลี่ยนบทบาทเมื่อมีเคสค้าง
 - [ ] ตรวจเวลาตอบสนองของหน้าที่ต้อง Login และสิทธิ์ผู้ใช้ MySQL บน Server
