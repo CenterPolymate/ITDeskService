@@ -140,7 +140,7 @@ export default function Create({ companies = [] }) {
                                     >
                                         <option value="helpdesk">Service Desk Agent (Tier 1)</option>
                                         <option value="technician">Technical Specialist (Tier 2)</option>
-                                        <option value="manager">IT Service Manager (Tier 3)</option>
+                                        <option value="manager">Production Manager</option>
                                         {auth.user?.role === 'administrator' && (
                                             <option value="administrator">System Administrator</option>
                                         )}

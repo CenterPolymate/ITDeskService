@@ -161,7 +161,7 @@ export default function Edit({ companies = [] }) {
                 badgeBg: 'bg-purple-600',
             },
             manager: {
-                title: 'IT Service Manager (Tier 3)',
+                title: 'Production Manager',
                 desc: 'ผู้จัดการฝ่ายบริการไอที ควบคุม SLA รายงาน และอนุมัติมาตรการ P-CAR',
                 pill: 'bg-violet-100 text-violet-800 border-violet-200',
                 badgeBg: 'bg-violet-600',

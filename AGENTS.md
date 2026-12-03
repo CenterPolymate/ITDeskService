@@ -105,7 +105,7 @@
    - **5 Core Roles (ITIL 4 Standard Clean Architecture) & Dynamic Teams:**
      - โครงสร้างบทบาทของระบบถูกปรับให้เป็น 5 บทบาทหลักตามมาตรฐานสากล:
        1. `administrator`: System Administrator ผู้ดูแลระบบสูงสุด
-       2. `manager`: IT Service Manager (Tier 3) กำกับดูแลทีมช่างตามที่ระบุใน `teams.manager_id`
+       2. `manager`: Production Manager กำกับดูแลทีมช่างตามที่ระบุใน `teams.manager_id`
        3. `technician`: Technical Specialist (Tier 2) ช่างเทคนิคเฉพาะทาง สังกัดทีมต่างๆ ผ่านตาราง `team_user`
        4. `helpdesk`: Service Desk Agent (Tier 1) เจ้าหน้าที่ด่านหน้ารับเรื่อง/คัดกรองงาน
        5. `user`: End User / Requester ผู้ใช้งานทั่วไป

@@ -46,7 +46,7 @@ const KEY_MAP = {
 
 const ROLE_MAP = {
     administrator: 'System Administrator (ผู้ดูแลระบบ)',
-    manager: 'IT Service Manager (Tier 3)',
+    manager: 'Production Manager',
     technician: 'Technical Specialist (Tier 2)',
     helpdesk: 'Service Desk Agent (Tier 1)',
     user: 'End User (ผู้ใช้งานทั่วไป)',
