@@ -350,7 +350,7 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                         onClick={() => handleImpersonate(user.id)}
                                                         className="flex-1 text-center text-xs text-emerald-700 font-medium hover:text-emerald-900 transition-colors px-2 py-2 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-100"
                                                     >
-                                                        Login As
+                                                        LIVE
                                                     </button>
                                                 )}
                                                 {canManageRow(user) && (
@@ -486,7 +486,7 @@ export default function Index({ users, available_statuses = {}, filters = {} }) 
                                                                     onClick={() => handleImpersonate(user.id)}
                                                                     className="text-emerald-600 hover:text-emerald-900 transition-colors px-2 py-1 bg-emerald-50 hover:bg-emerald-100 rounded-md"
                                                                 >
-                                                                    Login As
+                                                                    LIVE
                                                                 </button>
                                                             )}
                                                             {canManageRow(user) ? (
